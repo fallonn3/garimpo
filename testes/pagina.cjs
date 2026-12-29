@@ -21,6 +21,12 @@ const longo = 'Um parágrafo de notícia com bastante texto para contar como lei
       assert.equal(await p.evaluate('garimpo.temLeitura()'), true);
       await p.setContent('<p>curto</p>'); assert.equal(await p.evaluate('garimpo.leitura()'), null);
     },
+    async rolar(p) {
+      await p.setContent('<body style="margin:0"><div style="height:3000px">a</div>'); await p.evaluate(script);
+      await p.evaluate(() => { let n = 0; addEventListener('scroll', () => { if (n++ < 1) document.body.insertAdjacentHTML('beforeend', '<div id=fim style="height:1000px">b</div>'); window.maior = Math.max(window.maior || 0, scrollY); }); });
+      await p.evaluate('garimpo.rola()');
+      assert.ok(await p.evaluate('window.maior + innerHeight >= 3990')); assert.equal(await p.evaluate('scrollY'), 0);
+    },
     async traducao(p) {
       await p.setContent('<p>Hello <b>big</b> world</p><script>var a="x y"</script>'); await p.evaluate(script);
       assert.deepEqual(await p.evaluate('garimpo.textos()'), ['Hello', 'big', 'world']);

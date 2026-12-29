@@ -37,6 +37,16 @@ extension Aba {
         }
     }
 
+    func grava(_ m: Midia) {
+        Task {
+            var p = await pedido(m.url, titulo: (m.titulo.isEmpty ? titulo : m.titulo) + " ao vivo", hls: true, pagina: m.pagina, categoria: .video)
+            p.mp4 = true
+            p.vivo = true
+            Baixador.shared.adiciona(p)
+            aviso = "Gravando. Para terminar: Downloads, botão de parar"
+        }
+    }
+
     func toca(_ m: Midia) {
         Task {
             let p = await pedido(m.url, pagina: m.pagina)

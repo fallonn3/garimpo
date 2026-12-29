@@ -137,6 +137,57 @@ final class TestesTela: XCTestCase {
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
     }
 
+    func testBGravaLive() {
+        abre("live.html")
+        XCTAssertTrue(app.webViews.staticTexts["AO VIVO ANDANDO"].waitForExistence(timeout: 40))
+        segura(100)
+        toca("Gravar ao vivo")
+        sleep(1)
+        downloads()
+        XCTAssertTrue(linha("Gravando").waitForExistence(timeout: 10), "a gravação não começou")
+        sleep(12)
+        foto("26-gravando")
+        toca("Parar e salvar")
+        XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
+        linha("ao vivo.mp4").tap()
+        XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10))
+        sleep(3)
+        foto("27-gravacao-tocando")
+        XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
+        app.buttons["Fechar o player"].tap()
+    }
+
+    func testCMiraEGaleria() {
+        abre("fotos.html")
+        menu()
+        toca("Mira: tocar captura")
+        XCTAssertTrue(app.buttons["Sair da mira"].waitForExistence(timeout: 5))
+        let web = app.webViews.firstMatch.coordinate(withNormalizedOffset: .zero)
+        web.withOffset(CGVector(dx: 90, dy: 150)).tap() // foto com camada por cima
+        XCTAssertTrue(app.staticTexts["Maior versão: 800×600"].waitForExistence(timeout: 12), "não achou a versão grande")
+        foto("28-mira-foto")
+        toca("Fechar")
+        sleep(1)
+        web.withOffset(CGVector(dx: 90, dy: 350)).tap() // desenho sem link
+        toca("Salvar imagem")
+        XCTAssertTrue(linha("Salvo nos downloads").waitForExistence(timeout: 8))
+        web.withOffset(CGVector(dx: 90, dy: 350)).tap()
+        toca("Salvar como está na tela")
+        sleep(2)
+        toca("Sair da mira")
+        XCTAssertFalse(app.webViews.staticTexts["CLICOU"].exists, "o toque passou para o site")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mídias da página'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fotos'")).firstMatch.tap()
+        toca("Escolher todas")
+        sleep(3)
+        foto("29-galeria")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Baixar '")).firstMatch.tap()
+        sleep(6)
+        downloads()
+        XCTAssertTrue(linha("grande.png").waitForExistence(timeout: 20), "a galeria não baixou a versão grande")
+        foto("30-fotos-baixadas")
+    }
+
     func test6LeituraNoturnoEJanela() {
         abre("texto.html")
         app.webViews.buttons["Abrir janela"].tap()

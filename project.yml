@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.1"
+    MARKETING_VERSION: "1.2"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_LANGUAGE: pt-BR
 packages:
@@ -46,6 +46,8 @@ targets:
         # Navegador precisa abrir site e baixar arquivo de endereço sem HTTPS
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        # Telas de 120 Hz: sem isto o iPhone segura as animações em 60
+        CADisableMinimumFrameDurationOnPhone: true
         # Som com a tela apagada e PiP
         UIBackgroundModes: [audio]
         # Os downloads aparecem no app Arquivos, na pasta Garimpo

@@ -6,10 +6,33 @@ struct Barra: View {
     @Environment(Abas.self) private var abas
     let aba: Aba
     @Binding var folha: TelaNavegador.Folha?
+    /// Segurar o botão de mídias liga a mira; soltar não pode abrir a lista
+    @State private var segurou = false
 
     private var cor: Color { Cores.destaque(aba.privada) }
 
     var body: some View {
+        if aba.recolhida { fina } else { inteira }
+    }
+
+    /// Lendo a página, a barra encolhe e sobra tela. Um toque traz tudo de volta.
+    private var fina: some View {
+        Button { withAnimation(.garimpo) { aba.recolhida = false } } label: {
+            HStack(spacing: 8) {
+                Text(Endereco.siteCurto(aba.url)).font(.caption.weight(.semibold)).foregroundStyle(Cores.texto).lineLimit(1)
+                let n = aba.achados.principais.count
+                if n > 0 { Label("\(n)", systemImage: "play.square.stack.fill").font(.caption.bold()).foregroundStyle(cor) }
+            }
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(Cores.fundo.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { progresso }
+        .accessibilityLabel("Mostrar a barra")
+    }
+
+    private var inteira: some View {
         VStack(spacing: 4) {
             endereco
             HStack(spacing: 0) {
@@ -93,7 +116,7 @@ struct Barra: View {
     private var midias: some View {
         let quantas = aba.achados.principais.count
         let achou = !aba.achados.vazio
-        return Button { folha = .midias } label: {
+        return Button { if segurou { segurou = false } else { folha = .midias } } label: {
             HStack(spacing: 5) {
                 Image(systemName: "play.square.stack.fill").font(.system(size: 19))
                 if quantas > 0 {
@@ -112,6 +135,14 @@ struct Barra: View {
         }
         .buttonStyle(BotaoVivo())
         .sensoryFeedback(.impact(weight: .light), trigger: achou) { antes, agora in !antes && agora }
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+            guard aba.url != nil else { return }
+            segurou = true
+            aba.alternaMira()
+            // Se o iPhone já tiver descartado o toque, não deixa o próximo sem efeito
+            Task { try? await Task.sleep(for: .seconds(1.2)); segurou = false }
+        })
+        .sensoryFeedback(.impact, trigger: aba.mira)
         .accessibilityLabel(quantas == 0 ? "Mídias da página" : "Mídias da página: \(quantas)")
     }
 

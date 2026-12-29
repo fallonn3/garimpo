@@ -41,6 +41,43 @@ final class HLSTests: XCTestCase {
         XCTAssertTrue(ListaHLS.pedacos("#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:1,\na.ts", base: base).cifrada)
     }
 
+    func testAoVivo() {
+        let p = ListaHLS.pedacos("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:120\n#EXTINF:6,\na.ts", base: URL(string: "https://a.com/")!)
+        XCTAssertEqual(p.sequencia, 120)
+        XCTAssertEqual(p.alvo, 6)
+        XCTAssertFalse(p.completa)
+    }
+
+    /// Pedaços inventados: relógio alto no começo, buraco no meio e contagem que recomeça.
+    func testRelogioDaGravacao() {
+        func caixa(_ nome: String, _ c: [UInt8]) -> [UInt8] { let t = UInt32(c.count + 8); return [UInt8(t >> 24), UInt8(t >> 16 & 255), UInt8(t >> 8 & 255), UInt8(t & 255)] + Array(nome.utf8) + c }
+        func pedaco(_ tempo: UInt64) -> Data {
+            let tfhd = caixa("tfhd", [0, 0, 0, 8, 0, 0, 0, 1, 0, 0, 0, 100]) // cada quadro dura 100
+            let tfdt = caixa("tfdt", [1, 0, 0, 0] + (0..<8).map { UInt8(tempo >> UInt64(56 - 8 * $0) & 255) })
+            let trun = caixa("trun", [0, 0, 0, 0, 0, 0, 0, 5])
+            return Data(caixa("moof", caixa("traf", tfhd + tfdt + trun)) + caixa("mdat", [1, 2, 3]))
+        }
+        var r = RelogioFmp4()
+        XCTAssertEqual(r.acerta(pedaco(9_000_000_000), quebra: false), pedaco(0))
+        XCTAssertEqual(r.acerta(pedaco(9_000_000_500), quebra: false), pedaco(500))
+        XCTAssertEqual(r.acerta(pedaco(9_000_090_000), quebra: true), pedaco(1000), "o buraco some")
+        XCTAssertEqual(r.acerta(pedaco(9_000_090_500), quebra: false), pedaco(1500))
+        XCTAssertEqual(r.acerta(pedaco(40), quebra: false), pedaco(2000), "a contagem recomeçou")
+        XCTAssertEqual(r.acerta(Data([1, 2, 3]), quebra: false), Data([1, 2, 3]))
+    }
+
+    /// Vídeo gravado que já começa no zero não pode mudar.
+    func testRelogioNaoMexeEmVideoComum() throws {
+        guard let pasta = ProcessInfo.processInfo.environment["GARIMPO_HLS"] else { throw XCTSkip("sem ffmpeg") }
+        let dir = URL(fileURLWithPath: pasta)
+        var r = RelogioFmp4()
+        let l = ListaHLS.pedacos(try String(contentsOf: dir.appendingPathComponent("fmp4.m3u8"), encoding: .utf8), base: dir)
+        for p in l.pedacos {
+            let d = try Data(contentsOf: dir.appendingPathComponent(p.url.lastPathComponent))
+            XCTAssertEqual(r.acerta(d, quebra: false), d)
+        }
+    }
+
     /// Vídeo de verdade, feito pelo ffmpeg no GitHub (5 s, 30 quadros por segundo, som de 44,1 kHz).
     func testLeTSDeVerdade() throws {
         guard let pasta = ProcessInfo.processInfo.environment["GARIMPO_HLS"] else { throw XCTSkip("sem ffmpeg") }

@@ -8,10 +8,38 @@ struct TelaDeMidias: View {
     @State private var copiado = false
     @State private var vitrine = Vitrine()
     @State private var mostraResto = false
+    @State private var fotos = false
 
     var body: some View {
         let principais = aba.achados.principais, resto = aba.achados.resto
         NavigationStack {
+            VStack(spacing: 0) {
+                Picker("Mostrar", selection: $fotos) {
+                    Text("Vídeos e áudios").tag(false)
+                    Text(aba.fotos.isEmpty ? "Fotos" : "Fotos (\(aba.fotos.count))").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16).padding(.top, 8)
+                if fotos { GaleriaDeFotos(aba: aba) { sai() } } else { videos(principais, resto) }
+            }
+            .background(Cores.fundo)
+            .task { aba.pedeFotos() }
+            .navigationTitle("Mídias da página")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Copiar relatório", systemImage: "doc.on.clipboard") {
+                        UIPasteboard.general.string = aba.relatorio
+                        copiado.toggle()
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button("Pronto") { sai() } }
+            }
+            .sensoryFeedback(.success, trigger: copiado)
+        }
+    }
+
+    private func videos(_ principais: [Midia], _ resto: [Midia]) -> some View {
             ScrollView {
                 LazyVStack(spacing: 14) {
                     if aba.achados.temProtecao {
@@ -42,25 +70,11 @@ struct TelaDeMidias: View {
                 }
                 .padding(16)
             }
-            .background(Cores.fundo)
             .overlay {
                 if aba.achados.vazio {
                     ContentUnavailableView("Nada por enquanto", systemImage: "play.square.stack", description: Text("Dê play no vídeo ou no áudio da página e abra aqui de novo."))
                 }
             }
-            .navigationTitle("Mídias da página")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Copiar relatório", systemImage: "doc.on.clipboard") {
-                        UIPasteboard.general.string = aba.relatorio
-                        copiado.toggle()
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) { Button("Pronto") { sai() } }
-            }
-            .sensoryFeedback(.success, trigger: copiado)
-        }
     }
 
     private func cartao(_ m: Midia) -> some View {
@@ -184,6 +198,9 @@ private struct CartaoDeMidia: View {
                 NavigationLink { TelaDeQualidade(aba: aba, midia: midia, terminou: sai) } label: { principal("Baixar", "arrow.down") }.buttonStyle(BotaoVivo())
             } else if toca {
                 Button { aba.baixa(midia); sai() } label: { principal("Baixar", "arrow.down") }.buttonStyle(BotaoVivo())
+            }
+            if midia.aoVivo && midia.tipo == .hls {
+                Button { aba.grava(midia); sai() } label: { redondo("record.circle") }.buttonStyle(BotaoVivo()).accessibilityLabel("Gravar ao vivo")
             }
             Button { aba.copiaLink(midia); sai() } label: { redondo("doc.on.doc") }.buttonStyle(BotaoVivo()).accessibilityLabel("Copiar link real")
             if toca {

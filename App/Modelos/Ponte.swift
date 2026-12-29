@@ -32,6 +32,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
             guard naTela, aba.toque == nil, let t = Toque(mensagem: corpo) else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             aba.toque = t
+        case "fotos":
+            aba.recebe(corpo)
         case "blob":
             aba.achados.montadoPelaPagina = true
         case "direta":
@@ -51,6 +53,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         aba?.erro = nil
         aba?.semHTTPS = nil
         aba?.achados = Achados()
+        aba?.fotos = []
+        aba?.recolhida = false
         aba?.temLeitura = false
         aba?.traduzida = false
         aba?.aplicaNaPagina()
@@ -59,6 +63,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let aba else { return }
         aba.dono?.salva()
+        // Página nova com a mira ligada: ela continua valendo
+        if aba.mira { aba.ordena("mira1") }
         if !aba.privada, Preferencias.shared.atual.guardaHistorico, let u = webView.url { Caderno.shared.visitou(u, titulo: aba.nome) }
         Task {
             aba.temLeitura = (try? await aba.chama("return garimpo.temLeitura()")) as? Bool ?? false

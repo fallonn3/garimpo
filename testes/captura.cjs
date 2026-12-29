@@ -33,6 +33,16 @@ const paginas = {
     <a class=c style="display:block" href="/pagina" onclick="window.abriu=1;return false"><img src="/p.jpg" srcset="/p.jpg 300w, /g.jpg 1200w">Foto</a>
     <div class=c style="background-image:url(/fundo.png)"></div><p style="height:100px">só texto</p>
     <div class=c id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<video src="/oculto.mp4" style="width:300px;height:100px"></video>';window.fim=1</script>`,
+  '/dificil': `<style>*{margin:0}.c{position:relative;height:100px;width:300px}.c>*{position:absolute;inset:0;width:300px;height:100px}</style>
+    <div class=c><img id=a src="/mini.jpg" data-original="/grande.jpg" style="pointer-events:none"><div onclick="window.abriu=1"></div></div>
+    <div class=c><canvas id=t width=30 height=10></canvas></div>
+    <div class=c><img id=b></div>
+    <p class=c>texto</p>
+    <a class=c style="display:block" href="/foto-cheia.png" onclick="window.abriu=1;return false"><img src="/mini2.jpg"></a>
+    <script>for (const n of ['touchstart','touchend','pointerdown','click']) window.addEventListener(n,(e)=>{window.site=(window.site||0)+1;e.stopImmediatePropagation()},true);
+    const c=document.querySelector('canvas');c.getContext('2d').fillRect(0,0,9,9);
+    c.toBlob((x)=>{const i=document.querySelector('#b');i.onload=()=>{window.fim=1};i.src=URL.createObjectURL(x)});</script>`,
+  '/quadros': `<img src="/fora.jpg"><iframe src="OUTRO/toque"></iframe><script>onload=()=>setTimeout(()=>{window.fim=1},500)</script>`,
   '/fora': `<iframe src="OUTRO/video"></iframe>`,
 };
 function servidor(outro) {
@@ -66,7 +76,7 @@ function servidor(outro) {
     await pg.waitForTimeout(900); // o script junta mudanças por 400 ms
     const ultimas = {};
     for (const m of recebidas) if (m.evento === 'midia') ultimas[new URL(m.url).pathname + new URL(m.url).search] = m;
-    return { pg, erros, brutas: recebidas, m: ultimas, sinais: recebidas.filter((m) => m.evento !== 'midia' && m.evento !== 'toque').map((m) => m.evento) };
+    return { pg, erros, brutas: recebidas, m: ultimas, sinais: recebidas.filter((m) => m.evento !== 'midia' && m.evento !== 'toque' && m.evento !== 'fotos').map((m) => m.evento) };
   }
   const testes = {
     async 'vídeo na página e <source>'() {
@@ -162,6 +172,42 @@ function servidor(outro) {
       r = await segura(50, { mexe: 40 }); assert.equal(r.m, undefined, 'rolar não é segurar');
       r = await segura(150, { tempo: 50 }); assert.equal(r.m, undefined);
       assert.equal(await pg.evaluate('window.abriu'), 1, 'toque normal continua clicando');
+    },
+    async 'mira: captura até o que o site esconde e não deixa o toque passar'() {
+      const { pg, brutas, erros } = await abre('/dificil');
+      const toca = async (y) => {
+        const antes = brutas.length;
+        await pg.evaluate((y) => {
+          const alvo = document.elementFromPoint(50, y);
+          const ev = (n) => { const e = new Event(n, { bubbles: true, cancelable: true }); e.touches = n === 'touchend' ? [] : [{ clientX: 50, clientY: y }]; alvo.dispatchEvent(e); };
+          ev('touchstart'); ev('touchend'); alvo.click();
+        }, y);
+        await pg.waitForTimeout(400);
+        return brutas.slice(antes).filter((x) => x.evento === 'toque');
+      };
+      assert.equal((await toca(50)).length, 0, 'sem a mira, toque curto é do site');
+      const doSite = await pg.evaluate('window.site');
+      await pg.evaluate("document.dispatchEvent(new CustomEvent('garimpo:ordem',{detail:'mira1'}))");
+      const nomes = (t) => t.imagens.map((u) => new URL(u).pathname);
+      let [t, outro] = await toca(50);
+      assert.equal(outro, undefined, 'um toque, uma captura');
+      assert.deepEqual(nomes(t), ['/mini.jpg', '/grande.jpg']); assert.deepEqual(t.quadro, [0, 0, 300, 100]);
+      [t] = await toca(150); assert.match(t.dados, /^data:image\/png/);
+      [t] = await toca(250); assert.match(t.dados, /^data:image\/png/);
+      [t] = await toca(350); assert.equal(t.mira, true); assert.equal(t.dados + t.imagem, '');
+      [t] = await toca(450); assert.deepEqual(nomes(t), ['/mini2.jpg', '/foto-cheia.png']);
+      assert.equal(await pg.evaluate('window.site'), doSite, 'o site não pode ver os toques da mira');
+      await pg.evaluate("document.dispatchEvent(new CustomEvent('garimpo:ordem',{detail:'mira0'}))");
+      assert.equal((await toca(50)).length, 0);
+      assert.ok((await pg.evaluate('window.site')) > doSite);
+      assert.deepEqual(erros, []);
+    },
+    async 'todas as fotos, inclusive nos quadros'() {
+      const { pg, brutas } = await abre('/quadros');
+      await pg.evaluate("document.dispatchEvent(new CustomEvent('garimpo:ordem',{detail:'fotos'}))");
+      await pg.waitForTimeout(500);
+      const f = brutas.filter((x) => x.evento === 'fotos').flatMap((x) => x.fotos).map((x) => new URL(x.urls[0]).pathname);
+      for (const n of ['/fora.jpg', '/capa.jpg', '/g.jpg', '/fundo.png']) assert.ok(f.includes(n), n + ' em ' + f);
     },
     async 'quadro de outro site'() {
       const { m } = await abre('/fora');

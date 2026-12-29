@@ -257,8 +257,15 @@ private struct LinhaAndando: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.nome).font(.subheadline.weight(.semibold)).foregroundStyle(Cores.texto).lineLimit(1)
-                if item.estado != .falhou { ProgressView(value: item.parte).tint(item.estado == .baixando ? Cores.ouro : Cores.apagado) }
+                if gravando { ProgressView().progressViewStyle(.linear).tint(Cores.alerta) } else if item.estado != .falhou { ProgressView(value: item.parte).tint(item.estado == .baixando ? Cores.ouro : Cores.apagado) }
                 Text(situacao).font(.caption.monospacedDigit()).foregroundStyle(item.estado == .falhou ? Cores.alerta : Cores.apagado)
+            }
+            if item.vivo == true && item.parte < 0.97 {
+                Button { Baixador.shared.paraGravacao(item.id) } label: {
+                    Image(systemName: "stop.fill").foregroundStyle(Cores.alerta).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Parar e salvar")
             }
             Button {
                 item.estado == .baixando || item.estado == .fila ? Baixador.shared.pausa(item.id) : Baixador.shared.continua(item.id)
@@ -271,9 +278,12 @@ private struct LinhaAndando: View {
         }
     }
 
+    private var gravando: Bool { item.vivo == true && item.estado == .baixando && item.parte < 0.97 }
+
     private var situacao: String {
         func b(_ n: Int64) -> String { n.formatted(.byteCount(style: .file)) }
         var partes: [String] = []
+        if gravando { return "Gravando · \(Midia.tempo(item.segundos ?? 0)) · \(b(item.bytes)) · deixe o app aberto" }
         switch item.estado {
         case .fila: return "Na fila"
         case .falhou: return item.erro ?? "Não deu certo"

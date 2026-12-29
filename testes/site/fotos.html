@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fotos de teste</title>
+<style>*{margin:0}.c{position:relative;height:200px;margin-top:40px;background:#dde}.c>*{position:absolute;left:0;top:0;width:200px;height:200px}</style>
+<div class="c"><img src="foto.png" data-original="grande.png" style="pointer-events:none"><div onclick="s.textContent='CLICOU'"></div></div>
+<div class="c"><canvas width="200" height="200"></canvas></div>
+<p>Texto comum</p><p id="s">quieto</p>
+<script>const s = document.querySelector('#s'), x = document.querySelector('canvas').getContext('2d'); x.fillStyle = '#c33'; x.fillRect(0, 0, 200, 200); x.fillStyle = '#fff'; x.fillRect(50, 50, 100, 100);</script>

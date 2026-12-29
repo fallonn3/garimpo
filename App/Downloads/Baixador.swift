@@ -28,6 +28,9 @@ struct Item: Codable, Identifiable, Equatable {
     var pasta = ""
     var agente: String?
     var erro: String?
+    /// Gravação de uma transmissão ao vivo, e quanto já gravou. Opcionais: listas antigas não têm
+    var vivo: Bool?
+    var segundos: Double?
     var criado = Date()
 
     var arquivo: URL? { caminho.map { URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent($0) } }
@@ -41,6 +44,7 @@ struct Pedido {
     var titulo = ""
     var hls = false
     var mp4 = false
+    var vivo = false
     var banda: Int?
     /// Veio de um vídeo, áudio ou foto: se o servidor devolver uma página, é erro
     var categoria: Categoria?
@@ -64,6 +68,7 @@ final class Baixador {
     @ObservationIgnored private var videos: AVAssetDownloadURLSession!
     @ObservationIgnored private var tarefas: [UUID: URLSessionTask] = [:]
     @ObservationIgnored private var montagens: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var interruptores: [UUID: Interruptor] = [:]
     @ObservationIgnored private var medida: [UUID: (hora: Date, bytes: Int64)] = [:]
     @ObservationIgnored private var ultimaGravacao = Date.distantPast
 
@@ -107,7 +112,7 @@ final class Baixador {
             ? NomeDeArquivo.monta(titulo: p.titulo.isEmpty ? "Vídeo" : p.titulo, sugerido: nil, url: URL(string: "https://x/")!, mime: nil)
             : NomeDeArquivo.monta(titulo: p.titulo, sugerido: nil, url: p.url, mime: nil)
         let categoria = p.hls ? .video : p.categoria ?? Categoria(final: p.url.pathExtension)
-        itens.insert(Item(url: p.url, pagina: p.pagina, titulo: p.titulo, nome: nome, categoria: categoria, hls: p.hls && !p.mp4, mp4: p.mp4, banda: p.banda, agente: p.agente), at: 0)
+        itens.insert(Item(url: p.url, pagina: p.pagina, titulo: p.titulo, nome: nome, categoria: categoria, hls: p.hls && !p.mp4, mp4: p.mp4, banda: p.banda, agente: p.agente, vivo: p.vivo ? true : nil), at: 0)
         andaFila()
         salva()
     }
@@ -119,6 +124,7 @@ final class Baixador {
         medida[id] = nil
         if item.mp4 {
             montagens.removeValue(forKey: id)?.cancel()
+            interruptores[id] = nil
         } else if item.hls {
             tarefas[id]?.suspend()
         } else if let t = tarefas.removeValue(forKey: id) as? URLSessionDownloadTask {
@@ -128,6 +134,17 @@ final class Baixador {
         }
         andaFila()
         salva()
+    }
+
+    /// Termina a gravação ao vivo e monta o MP4 com o que já tem.
+    func paraGravacao(_ id: UUID) {
+        guard item(id)?.vivo == true else { return }
+        if let i = interruptores[id] { return i.liga() }
+        // Estava pausada: volta só para montar
+        let i = Interruptor()
+        i.liga()
+        interruptores[id] = i
+        continua(id)
     }
 
     func continua(_ id: UUID) {
@@ -284,13 +301,25 @@ final class Baixador {
             defer { UIApplication.shared.endBackgroundTask(folga) }
             do {
                 let pasta = pastaDePedacos(id)
-                let trabalho = BaixaHLS(item: item, pasta: pasta) { parte, bytes in
+                let chave = interruptores[id] ?? Interruptor()
+                interruptores[id] = chave
+                var trabalho = BaixaHLS(item: item, pasta: pasta) { parte, bytes in
                     Task { @MainActor in
                         Baixador.shared.andou(id, bytes: bytes, total: 0)
                         Baixador.shared.andou(id, parte: parte)
                     }
                 }
-                let pronto = try await Task.detached { try await trabalho.baixa() }.comCancelamento()
+                trabalho.parar = chave
+                trabalho.gravou = { segundos, bytes in
+                    Task { @MainActor in
+                        Baixador.shared.andou(id, bytes: bytes, total: 0)
+                        Baixador.shared.gravou(id, segundos)
+                    }
+                }
+                let pronto = try await Task.detached { [trabalho] () async throws -> URL in
+                    if item.vivo == true { return try await trabalho.grava() }
+                    return try await trabalho.baixa()
+                }.comCancelamento()
                 guard self.item(id)?.estado == .baixando else { return }
                 chegou(id, em: pronto, resposta: nil)
                 try? FileManager.default.removeItem(at: pasta)
@@ -333,6 +362,11 @@ final class Baixador {
             if total > 0 { $0.parte = min(Double(bytes) / Double(total), 1) }
         }
         if agora.timeIntervalSince(ultimaGravacao) > 5 { salva() }
+    }
+
+    fileprivate func gravou(_ id: UUID, _ segundos: Double) {
+        guard item(id)?.estado == .baixando else { return }
+        muda(id) { $0.segundos = segundos }
     }
 
     fileprivate func andou(_ id: UUID, parte: Double) {
@@ -429,6 +463,7 @@ final class Baixador {
     private func solta(_ id: UUID) {
         tarefas[id] = nil
         montagens[id] = nil
+        interruptores[id] = nil
         velocidade[id] = nil
         medida[id] = nil
         andaFila()
@@ -470,6 +505,8 @@ final class Baixador {
     }
 
     private func salva() {
+        // Gravando ao vivo, a tela não pode apagar: o iPhone congelaria o app
+        UIApplication.shared.isIdleTimerDisabled = itens.contains { $0.vivo == true && $0.estado == .baixando }
         ultimaGravacao = Date()
         do {
             try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)

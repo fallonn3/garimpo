@@ -33,6 +33,13 @@ final class Aba: Identifiable {
     var achados = Achados()
     /// O que estava embaixo do dedo no "tocar e segurar"
     var toque: Toque?
+    /// Mira ligada: cada toque captura em vez de clicar
+    var mira = false
+    /// Barra encolhida enquanto a pessoa desce a página
+    var recolhida = false
+    @ObservationIgnored private var alturaAnterior = 0.0
+    /// Fotos da página, lidas quando a galeria abre
+    var fotos: [Foto] = []
     /// Página que não abriu
     var erro: String?
     /// Janela ou desvio que o Garimpo segurou
@@ -149,6 +156,9 @@ final class Aba: Identifiable {
         }
         web = nil
         toque = nil
+        recolhida = false
+        mira = false
+        fotos = []
         leitura = nil
         segurado = nil
         semHTTPS = nil
@@ -313,8 +323,27 @@ final class Aba: Identifiable {
         return c
     }
 
+    /// Descer encolhe a barra; subir um pouco ou chegar ao topo traz de volta.
+    private func rolou(_ s: UIScrollView) {
+        let y = s.contentOffset.y, fim = s.contentSize.height - s.bounds.height
+        // Só quando é o dedo da pessoa, e fora do elástico das pontas
+        guard s.isTracking || s.isDecelerating, fim > 400, !mira else { return }
+        if y < 40 { if recolhida { withAnimation(.garimpo) { recolhida = false } }; alturaAnterior = y; return }
+        guard y < fim - 10 else { return }
+        if y - alturaAnterior > 60 {
+            alturaAnterior = y
+            if !recolhida { withAnimation(.garimpo) { recolhida = true } }
+        } else if alturaAnterior - y > 40 {
+            alturaAnterior = y
+            if recolhida { withAnimation(.garimpo) { recolhida = false } }
+        } else if (y > alturaAnterior) != recolhida { return } else { alturaAnterior = y }
+    }
+
     private func observa(_ w: WKWebView) {
         olheiros = [
+            w.scrollView.observe(\.contentOffset) { [weak self] s, _ in
+                MainActor.assumeIsolated { self?.rolou(s) }
+            },
             w.observe(\.title, options: [.new]) { [weak self] w, _ in
                 MainActor.assumeIsolated { if let t = w.title, !t.isEmpty { self?.titulo = t } }
             },

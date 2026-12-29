@@ -23,6 +23,7 @@ struct TelaDoMenu: View {
                         linha("Copiar link", "doc.on.doc") { UIPasteboard.general.url = url; aba.aviso = "Link copiado" }
                     }
                     grupo {
+                        linha(aba.mira ? "Desligar a mira" : "Mira: tocar captura", "scope") { aba.alternaMira() }
                         linha("Modo leitura", "doc.plaintext") { Task { await aba.abreLeitura() } }
                         linha(aba.traduzida ? "Ver original" : "Traduzir página", "character.bubble") { aba.traduz() }
                         linha("Encontrar na página", "magnifyingglass") { aba.procura() }
@@ -33,6 +34,7 @@ struct TelaDoMenu: View {
                     }
                 }
                 grupo {
+                    if !abas.fechadas.isEmpty { linha("Reabrir aba fechada", "arrow.uturn.backward.square") { abas.reabre() } }
                     if aba.url != nil { Button { folha = .site } label: { rotulo("Ajustes deste site", "slider.horizontal.3") } }
                     Button { folha = .qr } label: { rotulo("Ler QR code", "qrcode.viewfinder") }
                 }

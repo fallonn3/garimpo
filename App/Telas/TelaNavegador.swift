@@ -29,6 +29,21 @@ struct TelaNavegador: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { Recado(aba: aba) }
+            .overlay(alignment: .top) {
+                if aba.mira {
+                    HStack(spacing: 10) {
+                        Image(systemName: "scope").foregroundStyle(Cores.ouro)
+                        Text("Toque no que quer capturar").font(.footnote.weight(.semibold)).foregroundStyle(Cores.texto)
+                        Button("Sair") { aba.alternaMira() }.font(.footnote.bold()).foregroundStyle(Cores.ouro).frame(minWidth: 44, minHeight: 40)
+                            .accessibilityLabel("Sair da mira")
+                    }
+                    .padding(.leading, 14).padding(.trailing, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .animation(.garimpo, value: aba.mira)
 
             MiniPlayer()
             Barra(aba: aba, folha: $folha)
@@ -114,6 +129,7 @@ private struct AtalhosDoTeclado: View {
         Group {
             tecla("Aba seguinte", "]", [.command, .shift]) { abas.vizinha(1) }
             tecla("Aba anterior", "[", [.command, .shift]) { abas.vizinha(-1) }
+            tecla("Reabrir aba fechada", "t", [.command, .shift]) { abas.reabre() }
             tecla("Histórico", "y") { folha = .caderno }
             tecla("Imprimir", "p") { abas.atual.imprime() }
             tecla("Ajustes", ",") { folha = .ajustes }

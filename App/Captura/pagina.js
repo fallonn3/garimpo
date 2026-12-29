@@ -81,6 +81,24 @@
   };
   g.temLeitura = () => [...document.querySelectorAll('p')].filter((p) => p.innerText.length > 120).length >= 3;
 
+  // ---------- Captura ----------
+  // O script de captura vive no mundo do site; o recado passa pelo documento
+  g.ordem = (o) => { document.dispatchEvent(new CustomEvent('garimpo:ordem', { detail: o })); };
+
+  // Rola até o fim para o site carregar as fotos que só aparecem ao descer, e volta
+  g.rola = async function () {
+    const volta = window.scrollY, limite = Date.now() + 20000;
+    let parado = 0;
+    while (parado < 4 && Date.now() < limite) {
+      const antes = window.scrollY, alto = document.documentElement.scrollHeight;
+      window.scrollBy(0, window.innerHeight * 0.9);
+      await new Promise((f) => setTimeout(f, 280));
+      parado = window.scrollY === antes && document.documentElement.scrollHeight === alto ? parado + 1 : 0;
+    }
+    window.scrollTo(0, volta);
+    return true;
+  };
+
   // ---------- Tradução ----------
   let textos = [];
   g.textos = function () {

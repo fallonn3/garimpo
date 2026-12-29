@@ -72,6 +72,10 @@ public enum ListaHLS {
                 faixaCrua = leFaixa(String(l.dropFirst(17)))
             } else if l == "#EXT-X-DISCONTINUITY" {
                 quebra = true
+            } else if l.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
+                saida.sequencia = Int(l.dropFirst(22).trimmingCharacters(in: .whitespaces)) ?? 0
+            } else if l.hasPrefix("#EXT-X-TARGETDURATION:") {
+                saida.alvo = min(max(Double(l.dropFirst(22).trimmingCharacters(in: .whitespaces)) ?? 4, 1), 30)
             } else if l == "#EXT-X-ENDLIST" {
                 saida.completa = true
             } else if l.hasPrefix("#EXT-X-KEY:") {
@@ -128,6 +132,9 @@ public struct ListaDePedacos: Equatable, Sendable {
     public var duracao = 0.0
     public var fmp4 = false
     public var cifrada = false
+    /// Número do primeiro pedaço e duração máxima deles: guiam a gravação ao vivo
+    public var sequencia = 0
+    public var alvo = 4.0
     /// Falso = ainda ao vivo
     public var completa = false
     public init() {}

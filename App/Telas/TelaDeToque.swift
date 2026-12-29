@@ -8,6 +8,8 @@ struct TelaDeToque: View {
     let aba: Aba
     let toque: Toque
     @State private var vitrine = Vitrine()
+    @State private var maior: MelhorFoto.Achada?
+    @State private var medindo = false
 
     var body: some View {
         let midias = aba.midias(de: toque)
@@ -34,12 +36,17 @@ struct TelaDeToque: View {
                             .foregroundStyle(Cores.apagado)
                     }
                 }
-                if let i = toque.imagem {
-                    Section("Imagem") {
-                        acao("Baixar imagem", "arrow.down.circle.fill") { aba.baixa(i, categoria: .imagem, pagina: toque.pagina) }
-                        copiar(i)
-                        acao("Abrir em nova aba", "plus.square.on.square") { abas.nova(privada: aba.privada, url: i) }
-                        ShareLink(item: i) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
+                if let original = toque.imagem { secaoDaImagem(original) }
+                if let d = toque.dados {
+                    Section {
+                        acao("Salvar imagem", "arrow.down.circle.fill") { aba.salva(dados: d) }
+                    } header: { Text("Imagem") } footer: { Text("O site desenhou esta imagem na página, sem link.") }
+                }
+                if toque.mira || toque.imagem != nil || toque.temVideo || toque.dados != nil {
+                    Section {
+                        acao("Salvar como está na tela", "crop") { aba.salvaRecorte(toque.quadro.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }) }
+                    } footer: {
+                        if toque.mira && !toque.temVideo && toque.imagem == nil && toque.dados == nil { Text("Não achei um arquivo neste ponto, mas dá para guardar a imagem dele.") }
                     }
                 }
                 if let l = toque.link {
@@ -56,9 +63,39 @@ struct TelaDeToque: View {
             .foregroundStyle(Cores.texto)
             .scrollContentBackground(.hidden)
             .background(Cores.fundo)
+            .task {
+                guard let u = toque.imagem else { return }
+                medindo = true
+                let p = await aba.pedido(u, pagina: toque.pagina)
+                let urls = toque.versoes.isEmpty ? [u] : toque.versoes
+                var ja: Set<URL> = []
+                maior = await MelhorFoto.procura((urls + urls.flatMap(Foto.palpites)).filter { ja.insert($0).inserted }, agente: p.agente, pagina: p.pagina)
+                medindo = false
+            }
             .navigationTitle(Endereco.siteCurto(toque.pagina ?? aba.url))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Fechar") { sai() } } }
+        }
+    }
+
+    @ViewBuilder private func secaoDaImagem(_ original: URL) -> some View {
+        let i = maior?.url ?? original
+        Section("Imagem") {
+            HStack(spacing: 12) {
+                Group {
+                    if let f = maior?.imagem { Image(uiImage: f).resizable().scaledToFill() } else { Image(systemName: "photo").foregroundStyle(Cores.apagado) }
+                }
+                .frame(width: 84, height: 64).background(Cores.campo).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                if let m = maior {
+                    Text(verbatim: "Maior versão: \(m.largura)×\(m.altura)").font(.subheadline).foregroundStyle(Cores.apagado)
+                } else {
+                    Text(medindo ? "Procurando a maior versão…" : "Versão que está na página").font(.subheadline).foregroundStyle(Cores.apagado)
+                }
+            }
+            acao("Baixar imagem", "arrow.down.circle.fill") { aba.baixa(i, categoria: .imagem, pagina: toque.pagina) }
+            copiar(i)
+            acao("Abrir em nova aba", "plus.square.on.square") { abas.nova(privada: aba.privada, url: i) }
+            ShareLink(item: i) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
         }
     }
 
@@ -84,7 +121,7 @@ struct AcoesDeMidia: View {
         if midia.tipo == .dash {
             Text("Formato DASH: o iPhone não toca nem baixa. Às vezes o mesmo vídeo aparece aqui também em HLS ou MP4.").font(.footnote).foregroundStyle(Cores.apagado)
         } else if midia.aoVivo {
-            Text("Ao vivo: dá para assistir, mas ainda não para gravar.").font(.footnote).foregroundStyle(Cores.apagado)
+            Button { aba.grava(midia); terminou() } label: { Label("Gravar ao vivo", systemImage: "record.circle").bold() }
         } else if midia.tipo == .hls {
             NavigationLink { TelaDeQualidade(aba: aba, midia: midia, terminou: terminou) } label: {
                 Label("Baixar", systemImage: "arrow.down.circle.fill").bold()

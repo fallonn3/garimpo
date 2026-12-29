@@ -73,6 +73,27 @@ final class MidiaTests: XCTestCase {
         XCTAssertEqual(b.midias[0].detalhes, "640×360 · 0:03")
     }
 
+    func testVersoesDaFoto() {
+        func p(_ t: String) -> [String] { Foto.palpites(URL(string: t)!).map(\.absoluteString) }
+        XCTAssertEqual(p("https://pbs.twimg.com/media/A?format=jpg&name=small"), ["https://pbs.twimg.com/media/A?format=jpg&name=orig"])
+        XCTAssertEqual(p("https://i.pinimg.com/236x/a/b.jpg"), ["https://i.pinimg.com/originals/a/b.jpg"])
+        XCTAssertEqual(p("https://upload.wikimedia.org/w/thumb/a/ab/F.jpg/300px-F.jpg"), ["https://upload.wikimedia.org/w/a/ab/F.jpg"])
+        XCTAssertEqual(p("https://lh3.googleusercontent.com/abc=w200-h100"), ["https://lh3.googleusercontent.com/abc=s0"])
+        XCTAssertEqual(p("https://a.com/foto-300x200.jpg"), ["https://a.com/foto.jpg"])
+        XCTAssertEqual(p("https://a.com/f.jpg?w=300&id=9"), ["https://a.com/f.jpg?id=9"])
+        XCTAssertEqual(p("https://a.com/f.jpg?id=9"), [])
+        XCTAssertNil(Foto(mensagem: ["urls": ["javascript:x", "file:///a"]], pagina: nil))
+        XCTAssertEqual(Foto(mensagem: ["urls": ["https://a.com/f.jpg?w=3"], "largura": 5], pagina: nil)?.tentativas.count, 2)
+    }
+
+    func testToqueDaMira() {
+        XCTAssertNil(Toque(mensagem: ["temVideo": false]))
+        let t = Toque(mensagem: ["mira": true, "quadro": [0, 10.5, 300, 100], "dados": "data:image/png;base64,AA=="])
+        XCTAssertEqual(t?.quadro, [0, 10.5, 300, 100])
+        XCTAssertNotNil(t?.dados)
+        XCTAssertNil(Toque(mensagem: ["mira": true, "dados": "data:text/html,x", "quadro": [1, 2]])?.dados)
+    }
+
     func testLimite() throws {
         var a = Achados()
         for i in 0..<400 { a.junta(try XCTUnwrap(midia("https://a.com/\(i).mp4", "video"))) }

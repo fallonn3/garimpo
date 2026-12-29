@@ -277,7 +277,7 @@
   // ---------- Tocar e segurar ----------
   // O menu do iPhone só conhece links. Aqui olhamos tudo o que está embaixo do dedo,
   // mesmo com uma camada do site por cima do vídeo.
-  let inicio = null, espera = 0, segurou = false;
+  let inicio = null, espera = 0, segurou = false, mira = false, andou = false;
 
   function semMenuDoSistema() {
     const raiz = document.documentElement;
@@ -296,30 +296,72 @@
     return pilha;
   }
 
-  // A maior versão da foto, quando o site oferece várias
-  function melhorImagem(img) {
-    let melhor = img.currentSrc || img.src, nota = 0;
-    for (const m of (img.srcset || '').matchAll(/(\S+)\s+(\d+(?:\.\d+)?)[wx]/g)) {
+  const FOTO = /\.(jpe?g|png|gif|webp|avif|heic|bmp|svg)$/i;
+  const web = (u) => { const url = u && !/^(data|blob):/i.test(u) && endereco(u); return url ? url.href : ''; };
+
+  function doConjunto(t) {
+    let melhor = '', nota = 0;
+    for (const m of (t || '').matchAll(/(\S+)\s+(\d+(?:\.\d+)?)[wx]/g)) {
       if (+m[2] > nota) { nota = +m[2]; melhor = m[1].replace(/^,/, ''); }
     }
     return melhor;
   }
 
-  function imagemDe(pilha, video) {
-    const img = pilha.find((e) => e instanceof HTMLImageElement && (e.currentSrc || e.src));
-    if (img) return melhorImagem(img);
-    if (video) return video.poster || '';
-    for (const e of pilha) {
-      if (e === document.body || e === document.documentElement) continue;
-      const m = /url\(["']?(https?:[^"')]+)/.exec(getComputedStyle(e).backgroundImage || '');
+  // A maior versão da foto, quando o site oferece várias
+  function melhorImagem(img) { return doConjunto(img.srcset) || img.currentSrc || img.src; }
+
+  // Todos os endereços onde pode haver uma versão maior; o app mede e fica com a melhor
+  function versoes(img) {
+    const l = [melhorImagem(img)];
+    if (img.closest('picture')) for (const f of img.closest('picture').querySelectorAll('source')) l.push(doConjunto(f.srcset));
+    for (const a of img.attributes) {
+      if (!/^data-/.test(a.name) || !a.value || a.value.length > 8000) continue;
+      if (/srcset/.test(a.name)) l.push(doConjunto(a.value));
+      else if (/^(https?:|\/|\.)/.test(a.value) && /src|orig|full|large|zoom|hi-?res|image|img|url|big/.test(a.name)) l.push(a.value);
+    }
+    const link = img.closest('a[href]');
+    if (link && FOTO.test(link.pathname || '')) l.push(link.href);
+    l.push(img.currentSrc, img.src);
+    return [...new Set(l.map(web).filter(Boolean))].slice(0, 10);
+  }
+
+  // Foto que não tem endereço (blob:, data:, canvas, desenho): vai o próprio conteúdo
+  async function conteudo(pilha, img) {
+    try {
+      if (img && /^data:image\//i.test(img.currentSrc || img.src)) return img.currentSrc || img.src;
+      if (img && /^blob:/i.test(img.currentSrc || img.src)) {
+        const b = await (await fetch(img.currentSrc || img.src)).blob();
+        if (b.size > 40000000 || !/^image\//.test(b.type)) return '';
+        return await new Promise((f) => { const l = new FileReader(); l.onload = () => f(l.result); l.onerror = () => f(''); l.readAsDataURL(b); });
+      }
+      if (img) return '';
+      const tela = pilha.find((e) => e instanceof HTMLCanvasElement && e.width > 1);
+      if (tela) return tela.toDataURL('image/png');
+      const svg = pilha.map((e) => e.closest('svg')).find(Boolean);
+      if (svg) {
+        const c = svg.cloneNode(true), q = svg.getBoundingClientRect();
+        c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        if (!c.getAttribute('width')) { c.setAttribute('width', q.width); c.setAttribute('height', q.height); }
+        const t = new XMLSerializer().serializeToString(c);
+        return t.length < 5000000 ? 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(t))) : '';
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function fundoDe(e) {
+    if (e === document.body || e === document.documentElement) return '';
+    for (const parte of [null, '::before', '::after']) {
+      const m = /url\(["']?((?:https?|data|blob):[^"')]+)/.exec(getComputedStyle(e, parte).backgroundImage || '');
       if (m) return m[1];
     }
     return '';
   }
 
-  function segura() {
+  async function segura() {
     espera = 0;
     if (!inicio) return;
+    const ponto = inicio;
     const pilha = sobODedo(inicio.x, inicio.y);
     // Alguns sites deixam o vídeo "invisível" ao toque: aí vale o que está desenhado naquele ponto
     const video = pilha.find((e) => e instanceof HTMLMediaElement) || [...document.querySelectorAll('video')].find((v) => {
@@ -335,44 +377,122 @@
       video: video ? texto(video.currentSrc || video.src) : '',
       montado: !!video && montado(video),
       lista: video ? ultimaLista : '',
-      imagem: texto(imagemDe(pilha, video)),
+      imagem: '',
+      imagens: [],
+      dados: '',
+      mira: mira,
       link: ancora ? texto(ancora.href) : '',
       texto: ancora ? (ancora.innerText || ancora.title || '').trim().slice(0, 200) : '',
       pagina: location.href,
     };
-    if (!m.temVideo && !m.imagem && !m.link) return; // texto comum: deixa selecionar
+    const img = pilha.find((e) => e instanceof HTMLImageElement && (e.currentSrc || e.src))
+      // Foto embaixo de uma camada do site, às vezes com o toque desligado
+      || [...document.images].find((e) => {
+        const q = e.getBoundingClientRect();
+        return !video && q.width > 60 && q.height > 60 && ponto.x >= q.left && ponto.x <= q.right && ponto.y >= q.top && ponto.y <= q.bottom && (e.currentSrc || e.src) && getComputedStyle(e).visibility !== 'hidden';
+      });
+    const fundo = img || video ? '' : pilha.map(fundoDe).find(Boolean) || '';
+    if (img) m.imagens = versoes(img);
+    else if (video) m.imagens = [web(video.poster)].filter(Boolean);
+    else if (fundo) m.imagens = [web(fundo)].filter(Boolean);
+    m.imagem = m.imagens[0] || '';
+    const desenho = pilha.some((e) => e instanceof HTMLCanvasElement || (mira && e.closest('svg')));
+    const semEndereco = !m.imagem && (img || desenho || /^data:/i.test(fundo));
+    if (!m.temVideo && !m.imagem && !m.link && !semEndereco && !mira) return; // texto comum: deixa selecionar
+    const alvo = img || video || pilha.find((e) => fundo && fundoDe(e)) || pilha[0];
+    if (alvo && window === window.top) {
+      const q = alvo.getBoundingClientRect();
+      m.quadro = [q.left, q.top, q.width, q.height];
+    }
+    if (mira && alvo) pisca(alvo);
     if (video) olhaElemento(video);
     segurou = true;
     const s = window.getSelection && window.getSelection();
     if (s) s.removeAllRanges();
+    if (semEndereco) m.dados = /^data:/i.test(fundo) ? fundo : await Promise.race([conteudo(pilha, img), new Promise((f) => setTimeout(f, 3000, ''))]);
     try { envia(m); } catch (e) {}
+  }
+
+  // Mostra rapidinho o que foi capturado
+  function pisca(e) {
+    try { e.animate([{ outline: '4px solid #F2C14E', outlineOffset: '-4px' }, { outline: '4px solid transparent', outlineOffset: '-4px' }], { duration: 900 }); } catch (x) {}
   }
 
   function desiste() { clearTimeout(espera); espera = 0; }
 
-  document.addEventListener('touchstart', (e) => {
+  // Na janela e não no documento: assim passamos na frente do site, mesmo quando ele segura os toques
+  window.addEventListener('touchstart', (e) => {
     desiste();
     segurou = false;
+    andou = false;
+    inicio = null;
     if (e.touches.length !== 1) return;
     semMenuDoSistema();
     inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    espera = setTimeout(segura, 420);
+    if (mira) e.stopImmediatePropagation(); else espera = setTimeout(segura, 420);
   }, { capture: true, passive: true });
-  document.addEventListener('touchmove', (e) => {
+  window.addEventListener('touchmove', (e) => {
     const t = e.touches[0];
-    if (espera && inicio && t && Math.hypot(t.clientX - inicio.x, t.clientY - inicio.y) > 10) desiste();
+    if (inicio && t && Math.hypot(t.clientX - inicio.x, t.clientY - inicio.y) > 10) { andou = true; desiste(); }
   }, { capture: true, passive: true });
-  document.addEventListener('touchcancel', desiste, true);
-  // Depois de segurar, soltar o dedo não pode abrir o link nem dar play
+  window.addEventListener('touchcancel', () => { andou = true; desiste(); }, true);
+  // Depois de segurar, soltar o dedo não pode abrir o link nem dar play. Na mira, nenhum toque chega ao site.
   function engole(e) {
     desiste();
-    if (!segurou) return;
-    e.preventDefault();
+    if (mira && e.type === 'touchend' && inicio && !andou && !segurou) segura();
+    if (!segurou && !mira) return;
+    if (e.cancelable) e.preventDefault();
     e.stopImmediatePropagation();
   }
-  document.addEventListener('touchend', engole, { capture: true, passive: false });
-  document.addEventListener('click', engole, true);
-  document.addEventListener('selectstart', (e) => { if (segurou) e.preventDefault(); }, true);
+  window.addEventListener('touchend', engole, { capture: true, passive: false });
+  window.addEventListener('click', engole, true);
+  for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu']) {
+    window.addEventListener(t, (e) => { if (mira) { e.stopImmediatePropagation(); if (t !== 'pointerdown' && e.cancelable) e.preventDefault(); } }, true);
+  }
+  window.addEventListener('selectstart', (e) => { if (segurou || mira) e.preventDefault(); }, true);
+
+  // ---------- Ordens do app ----------
+  // Chegam na página principal e seguem para os quadros de dentro, inclusive de outros sites
+  function ordem(o) {
+    if (o === 'mira1' || o === 'mira0') mira = o === 'mira1';
+    else if (o === 'fotos') mandaFotos();
+    else return;
+    for (let i = 0; i < window.frames.length; i++) { try { window.frames[i].postMessage({ garimpo: o }, '*'); } catch (e) {} }
+  }
+  // Quadro que nasceu com a mira já ligada também precisa saber
+  document.addEventListener('load', (e) => { if (mira && e.target instanceof HTMLIFrameElement) { try { e.target.contentWindow.postMessage({ garimpo: 'mira1' }, '*'); } catch (x) {} } }, true);
+  document.addEventListener('garimpo:ordem', (e) => ordem(String(e.detail)));
+  window.addEventListener('message', (e) => {
+    if (!e.data || typeof e.data !== 'object' || typeof e.data.garimpo !== 'string' || e.source !== window.parent) return;
+    e.stopImmediatePropagation();
+    ordem(e.data.garimpo);
+  }, true);
+
+  // Todas as fotos da página: imagens, fundos, capas e links que levam a uma foto
+  function mandaFotos() {
+    const lista = [], ja = new Set();
+    const poe = (urls, l, a) => {
+      urls = urls.filter(Boolean);
+      if (!urls.length || ja.has(urls[0]) || lista.length >= 600) return;
+      urls.forEach((u) => ja.add(u));
+      lista.push({ urls: urls, largura: Math.round(l || 0), altura: Math.round(a || 0) });
+    };
+    (function anda(raiz) {
+      for (const e of raiz.querySelectorAll('*')) {
+        if (e.shadowRoot) anda(e.shadowRoot);
+        if (e instanceof HTMLImageElement) {
+          // Pontinhos de rastreio e ícones ficam de fora
+          if (e.complete && e.naturalWidth && (e.naturalWidth < 60 || e.naturalHeight < 60)) continue;
+          poe(versoes(e), e.naturalWidth, e.naturalHeight);
+        } else if (e instanceof HTMLVideoElement) poe([web(e.poster)], e.videoWidth, e.videoHeight);
+        else if (e instanceof HTMLAnchorElement && FOTO.test(e.pathname || '')) poe([web(e.href)]);
+        else if (e instanceof HTMLElement && e.offsetWidth >= 60 && e.offsetHeight >= 60) poe([web(fundoDe(e))], 0, 0);
+      }
+    })(document);
+    const capa = document.querySelector('meta[property="og:image"]');
+    if (capa) poe([web(capa.content)]);
+    try { envia({ evento: 'fotos', pagina: location.href, fotos: lista }); } catch (e) {}
+  }
   semMenuDoSistema();
 
   // Voltou pela seta: a página acorda da memória e o app já tinha esquecido a lista

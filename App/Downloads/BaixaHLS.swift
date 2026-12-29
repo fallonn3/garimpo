@@ -6,6 +6,9 @@ struct BaixaHLS: Sendable {
     let item: Item
     let pasta: URL
     let avisa: @Sendable (_ parte: Double, _ bytes: Int64) -> Void
+    /// Só na gravação ao vivo
+    var gravou: @Sendable (_ segundos: Double, _ bytes: Int64) -> Void = { _, _ in }
+    var parar: Interruptor?
 
     private static let sessao: URLSession = {
         let c = URLSessionConfiguration.default
@@ -42,6 +45,102 @@ struct BaixaHLS: Sendable {
         return try await MontadorMP4.monta(
             video: sv.map { ($0.1, $0.0.quebra) }, videoFmp4: v.fmp4,
             audio: sa.map { ($0.1, $0.0.quebra) }, audioFmp4: a?.fmp4 ?? false, em: pasta)
+    }
+
+    // MARK: Gravar ao vivo
+
+    private struct Gravado: Codable { var nome: String; var som: Bool; var quebra: Bool; var fmp4: Bool; var segundos: Double; var bytes: Int64 }
+    private struct Trilha { var url: URL; var som: Bool; var ultima: Int?; var inicio: Pedaco?; var falhou = false }
+
+    /// Acompanha a transmissão e guarda cada pedaço novo. Termina quando mandam parar ou a live acaba.
+    func grava() async throws -> URL {
+        try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        let caderno = pasta.appendingPathComponent("gravado.json")
+        // Já tinha começado antes (app fechado, pausa): continua no mesmo arquivo, com uma emenda
+        var feitos = (try? JSONDecoder().decode([Gravado].self, from: Data(contentsOf: caderno))) ?? []
+        let retomou = !feitos.isEmpty
+        var trilhas: [Trilha] = []
+        var espera = 2.0, sumiu: Date?
+
+        func abre() async throws {
+            let texto = try await leTexto(item.url)
+            let q = ListaHLS.qualidades(texto, base: item.url)
+            let escolhida = q.first { $0.banda == item.banda } ?? q.first
+            let novas = [(escolhida?.lista ?? item.url, false)] + (escolhida?.audio.map { [($0, true)] } ?? [])
+            trilhas = novas.map { n in
+                let velha = trilhas.first { $0.som == n.1 }
+                return Trilha(url: n.0, som: n.1, ultima: velha?.ultima, inicio: velha?.inicio, falhou: velha != nil || retomou)
+            }
+        }
+
+        func umaVolta() async throws -> Bool {
+            var acabou = false
+            for i in trilhas.indices {
+                let l = ListaHLS.pedacos(try await leTexto(trilhas[i].url), base: trilhas[i].url)
+                if l.cifrada { throw ErroDeMidia("Esta transmissão é criptografada e não dá para gravar.") }
+                espera = min(max(l.alvo / 2, 1), 4)
+                acabou = acabou || l.completa
+                let midias = l.pedacos.filter { $0.duracao > 0 }
+                let numerados = midias.enumerated().map { (l.sequencia + $0.offset, $0.element) }
+                // O servidor recomeçou a contagem
+                if let u = trilhas[i].ultima, let fim = numerados.last?.0, fim < u - 5 { trilhas[i].ultima = nil; trilhas[i].falhou = true }
+                // No começo pega só o que está passando agora, não as horas que já foram
+                let novos = trilhas[i].ultima.map { u in numerados.filter { $0.0 > u } } ?? Array(numerados.suffix(3))
+                for (n, p) in novos {
+                    if parar?.ligado ?? false { return true }
+                    if let u = trilhas[i].ultima, n > u + 1 { trilhas[i].falhou = true }
+                    if l.fmp4, let ini = l.inicio(de: p), ini != trilhas[i].inicio {
+                        try await guarda(ini, som: trilhas[i].som, quebra: false, fmp4: true, &feitos)
+                        trilhas[i].inicio = ini
+                    }
+                    do {
+                        try await guarda(p, som: trilhas[i].som, quebra: p.quebra || trilhas[i].falhou, fmp4: l.fmp4, &feitos)
+                        trilhas[i].falhou = false
+                    } catch {
+                        try Task.checkCancellation()
+                        trilhas[i].falhou = true
+                    }
+                    trilhas[i].ultima = n
+                    let v = feitos.filter { !$0.som }
+                    gravou(v.reduce(0) { $0 + $1.segundos }, feitos.reduce(0) { $0 + $1.bytes })
+                }
+                try JSONEncoder().encode(feitos).write(to: caderno, options: .atomic)
+            }
+            return acabou
+        }
+
+        while !(parar?.ligado ?? false) {
+            try Task.checkCancellation()
+            do {
+                if trilhas.isEmpty || sumiu != nil { try await abre() }
+                let acabou = try await umaVolta()
+                sumiu = nil
+                if acabou { break }
+            } catch {
+                try Task.checkCancellation()
+                if feitos.isEmpty { throw error }
+                if let e = error as? ErroDeMidia, e.criptografia { throw e }
+                // Sem sinal por um minuto: a live acabou. Salva o que tem
+                if let s = sumiu { if Date().timeIntervalSince(s) > 60 { break } } else { sumiu = Date() }
+            }
+            let livre = (try? pasta.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? .max
+            // A montagem precisa de espaço para mais uma cópia
+            if livre < feitos.reduce(Int64(0)) { $0 + $1.bytes } * 2 + 300_000_000 { break }
+            let ate = Date().addingTimeInterval(espera)
+            while Date() < ate, !(parar?.ligado ?? false) { try await Task.sleep(for: .milliseconds(250)) }
+        }
+        let video = feitos.filter { !$0.som }, som = feitos.filter(\.som)
+        guard !video.isEmpty else { throw ErroDeMidia("A gravação parou antes de chegar algum pedaço.") }
+        avisa(0.98, feitos.reduce(0) { $0 + $1.bytes })
+        return try await MontadorMP4.monta(
+            video: video.map { (pasta.appendingPathComponent($0.nome), $0.quebra) }, videoFmp4: video[0].fmp4,
+            audio: som.map { (pasta.appendingPathComponent($0.nome), $0.quebra) }, audioFmp4: som.first?.fmp4 ?? false, em: pasta)
+    }
+
+    private func guarda(_ p: Pedaco, som: Bool, quebra: Bool, fmp4: Bool, _ feitos: inout [Gravado]) async throws {
+        let nome = "g\(feitos.count)"
+        let n = try await baixaUm(p, pasta.appendingPathComponent(nome))
+        feitos.append(Gravado(nome: nome, som: som, quebra: quebra, fmp4: fmp4, segundos: p.duracao, bytes: n))
     }
 
     private func pedido(_ u: URL) -> URLRequest {
@@ -109,5 +208,21 @@ struct BaixaHLS: Sendable {
                 try await Task.sleep(for: .seconds(tentativa))
             }
         }
+    }
+}
+
+/// Avisa a gravação, que roda em outra linha, que é hora de parar e salvar.
+final class Interruptor: @unchecked Sendable {
+    private let trava = NSLock()
+    private var valor = false
+    var ligado: Bool { trava.withLock { valor } }
+    func liga() { trava.withLock { valor = true } }
+}
+
+private extension ListaDePedacos {
+    /// Cabeçalho que vale para este pedaço: o último antes dele.
+    func inicio(de p: Pedaco) -> Pedaco? {
+        guard let i = pedacos.firstIndex(of: p) else { return nil }
+        return pedacos[..<i].last { $0.duracao == 0 }
     }
 }

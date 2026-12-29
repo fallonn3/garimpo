@@ -28,7 +28,11 @@ Reserva: Codemagic, com o `codemagic.yaml`.
 7. QR code, widget e Siri.
 8. Em 10 sites, dar play, tocar no botão dourado e em **Copiar relatório**. Ele não leva os links completos.
 
+9. Mira: segurar o botão dourado (ou menu) e tocar em fotos e vídeos difíceis. Galeria: Mídias da página, Fotos.
+10. Live: assistir, copiar o link real e gravar; parar em Downloads.
+
 ## Limites conhecidos
+- Gravar live precisa do app aberto na tela. Live em WebRTC não tem link nem grava.
 - Vídeo com DRM não baixa, e não há extrator para o YouTube.
 - DASH (.mpd) não toca nem baixa. HLS com AES-128 fica só dentro do app.
 - MP4 a partir de HLS precisa do app aberto; se sair, continua quando voltar.

@@ -106,8 +106,26 @@ final class Abas {
         return web
     }
 
+    /// Últimas abas normais fechadas, com o histórico delas. Só na memória; privada nunca entra.
+    private(set) var fechadas: [(url: URL, titulo: String, estado: Data?)] = []
+
+    private func lembra(_ a: Aba) {
+        guard !a.privada, let u = a.url, u.scheme != "about" else { return }
+        fechadas.append((u, a.titulo, a.estadoAtual))
+        if fechadas.count > 20 { fechadas.removeFirst() }
+    }
+
+    func reabre() {
+        guard let f = fechadas.popLast() else { return }
+        let a = Aba(privada: false, url: f.url, titulo: f.titulo, estado: f.estado)
+        a.dono = self
+        lista.append(a)
+        seleciona(a)
+    }
+
     func fecha(_ aba: Aba) {
         guard let i = lista.firstIndex(where: { $0 === aba }) else { return }
+        lembra(aba)
         lista.remove(at: i)
         if aba === atual { atual = proxima(depoisDe: aba, posicao: i) }
         aba.fecha()
@@ -121,6 +139,7 @@ final class Abas {
         let saem = de(privada: privadas)
         lista.removeAll { $0.privada == privadas }
         for a in saem {
+            lembra(a)
             a.fecha()
             Guarda.apagaFoto(id: a.id)
         }

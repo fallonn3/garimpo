@@ -4,6 +4,7 @@ import Nucleo
 struct ErroDeMidia: LocalizedError {
     let errorDescription: String?
     init(_ t: String) { errorDescription = t }
+    var criptografia: Bool { errorDescription?.contains("criptografad") ?? false }
 }
 
 /// Junta os pedaços do HLS num MP4 comum, sem recodificar: rápido e sem perder qualidade.
@@ -31,7 +32,8 @@ enum MontadorMP4 {
             FileManager.default.createFile(atPath: destino.path, contents: nil)
             let saida = try FileHandle(forWritingTo: destino)
             defer { try? saida.close() }
-            for (p, _) in pedacos { try saida.write(contentsOf: Data(contentsOf: p, options: .mappedIfSafe)) }
+            var relogio = RelogioFmp4()
+            for (p, quebra) in pedacos { try saida.write(contentsOf: relogio.acerta(Data(contentsOf: p), quebra: quebra)) }
         } else {
             try await Gravador(destino).grava(pedacos)
         }
