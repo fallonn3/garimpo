@@ -29,6 +29,27 @@ extension Animation {
     static let garimpo = Animation.spring(response: 0.34, dampingFraction: 0.86)
 }
 
+extension View {
+    /// Vidro das barras: o do iOS 26 quando existe; antes dele, um fosco parecido.
+    @ViewBuilder func vidro<S: Shape>(_ forma: S) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.tint(Cores.cartao.opacity(0.6)), in: forma)
+        } else {
+            background { forma.fill(Cores.cartao.opacity(0.6)).background(.regularMaterial, in: forma).shadow(color: .black.opacity(0.14), radius: 10, y: 3) }
+                .overlay(forma.stroke(Cores.texto.opacity(0.09), lineWidth: 1))
+        }
+    }
+}
+
+extension UIColor {
+    /// Escura o bastante para letra branca em cima
+    var escura: Bool {
+        var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        guard getRed(&r, green: &g, blue: &b, alpha: &a) else { return false }
+        return 0.299 * r + 0.587 * g + 0.114 * b < 0.5
+    }
+}
+
 /// Afunda de leve ao tocar.
 struct BotaoVivo: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

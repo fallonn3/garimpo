@@ -11,10 +11,18 @@ struct TelaNavegador: View {
 
     @Environment(Abas.self) private var abas
     @State private var folha: Folha?
+    @Environment(\.colorScheme) private var tema
+
+    /// Em volta da página vai a cor do site, se o relógio do iPhone continuar legível em cima dela.
+    private func fundo(_ aba: Aba) -> Color {
+        guard aba.url != nil, let c = aba.corDoSite, c.escura == (tema == .dark) else { return Cores.fundo }
+        return Color(uiColor: c)
+    }
 
     var body: some View {
         @Bindable var aba = abas.atual
         VStack(spacing: 0) {
+            Topo(aba: aba)
             ZStack {
                 if aba.url == nil {
                     Inicio()
@@ -48,7 +56,7 @@ struct TelaNavegador: View {
             MiniPlayer()
             Barra(aba: aba, folha: $folha)
         }
-        .background(Cores.fundo.ignoresSafeArea())
+        .background(fundo(aba).ignoresSafeArea())
         .background { AtalhosDoTeclado(folha: $folha) }
         .animation(.garimpo, value: Tocador.shared.naTela)
         .sheet(item: $folha) { f in
@@ -68,6 +76,11 @@ struct TelaNavegador: View {
         }
         .sheet(item: $aba.toque) { t in
             TelaDeToque(aba: aba, toque: t)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $aba.escolheQualidade) { m in
+            NavigationStack { TelaDeQualidade(aba: aba, midia: m) { aba.escolheQualidade = nil } }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }

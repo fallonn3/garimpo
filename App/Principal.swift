@@ -70,7 +70,7 @@ struct Raiz: View {
                 abas.salva()
                 Tranca.shared.fechaTudo()
                 // Uma folha aberta ficaria por cima da trava das privadas
-                if Preferencias.shared.atual.travaPrivadas && abas.atual.privada { abas.atual.toque = nil; abas.atual.leitura = nil; abas.recolheu += 1 }
+                if Preferencias.shared.atual.travaPrivadas && abas.atual.privada { abas.atual.toque = nil; abas.atual.escolheQualidade = nil; abas.atual.leitura = nil; abas.recolheu += 1 }
             }
         }
         .onChange(of: cobre, initial: true) { _, c in Cortina.shared.mostra(c) }

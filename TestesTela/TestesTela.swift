@@ -154,6 +154,21 @@ final class TestesTela: XCTestCase {
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
     }
 
+    /// O site tem dois players e o moderno esconde o link: o Garimpo precisa cair no que mostra.
+    func testDLiveQueEscondeOLink() {
+        abre("live.html?escolhe")
+        XCTAssertTrue(app.webViews.staticTexts["AO VIVO ANDANDO"].waitForExistence(timeout: 40), "o site usou o player que esconde o link")
+        XCTAssertTrue(app.staticTexts["Ao vivo nesta página"].waitForExistence(timeout: 10), "a faixa da live não apareceu")
+        foto("31-layout-com-live")
+        segura(100)
+        XCTAssertTrue(app.buttons["Ver detalhes"].waitForExistence(timeout: 8), "não abriu o menu rápido")
+        XCTAssertTrue(linha("/leva").exists, "o menu não mostra o link")
+        sleep(1)
+        foto("32-menu-rapido")
+        toca("Copiar link real")
+        XCTAssertTrue(linha("Link da transmissão copiado").waitForExistence(timeout: 12), "o link copiado não abre fora do site")
+    }
+
     func testBGravaLive() {
         abre("live.html")
         XCTAssertTrue(app.webViews.staticTexts["AO VIVO ANDANDO"].waitForExistence(timeout: 40))

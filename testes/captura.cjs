@@ -24,6 +24,7 @@ const paginas = {
   '/live': `<style>*{margin:0}</style><div style="height:200px"><video style="width:300px;height:200px;pointer-events:none"></video></div><script>onload=async()=>{
     await(await fetch('/leva?x=1')).arrayBuffer();await(await fetch('/vivo.m3u8')).text();await(await fetch('/canais.m3u')).text();await fetch('/pedaco9.mp4');
     document.querySelector('video').src=URL.createObjectURL(new Blob(['x']));window.fim=1}</script>`,
+  '/parte': `<script>onload=async()=>{for(const p of ['362&_HLS_part=2','363&_HLS_part=0'])await(await fetch('/vivo.m3u8?a=x%2By&b=1+2&_HLS_msn='+p)).text();window.fim=1}</script>`,
   '/worker': `<script>onload=()=>{const u=URL.createObjectURL(new Blob(["fetch('"+location.origin+"/vivo.m3u8').then(r=>r.text()).then(t=>postMessage(t.length))"]));const w=new Worker(u);URL.revokeObjectURL(u);
     w.onmessage=(e)=>{window.n=e.data;window.w=w instanceof Worker;window.fim=1}}</script>`,
   '/codigo': `<script>window.cfg={"hls":"https:\\/\\/a.com\\/x\\/ao-vivo.m3u8?t=1\\u0026b=2"};window.fim=1</script>`,
@@ -116,6 +117,19 @@ function servidor(outro) {
       const t = brutas.find((x) => x.evento === 'toque');
       assert.equal(t.temVideo, true); assert.equal(t.montado, true); assert.ok(t.lista.endsWith('.m3u8') || t.lista.endsWith('.m3u'), t.lista);
       assert.deepEqual(erros, []);
+    },
+    async 'pedacinho da live vira o link inteiro, sem mexer no resto'() {
+      const { m } = await abre('/parte');
+      assert.deepEqual(Object.keys(m), ['/vivo.m3u8?a=x%2By&b=1+2']);
+    },
+    async 'no iPhone o site usa o player que mostra o link'() {
+      for (const [ua, tem] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15', false], [undefined, true]]) {
+        const ctx = await nav.newContext(ua ? { userAgent: ua } : {});
+        await ctx.addInitScript({ content: `window.ManagedMediaSource=window.ManagedMediaSource||class{};Object.defineProperty(window,'webkit',{value:{messageHandlers:{garimpo:{postMessage(){}}}}});\n${script}` });
+        const pg = await ctx.newPage(); await pg.goto(base + '/video');
+        assert.deepEqual(await pg.evaluate("['ManagedMediaSource' in window, 'MediaSource' in window && !!window.MediaSource]"), tem ? [true, await pg.evaluate("!!window.MediaSource")] : [false, false]);
+        await ctx.close();
+      }
     },
     async 'lista buscada por um worker'() {
       const { pg, m, erros } = await abre('/worker');

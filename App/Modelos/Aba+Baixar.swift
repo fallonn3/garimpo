@@ -93,7 +93,7 @@ extension Aba {
         guard m.tipo == .hls else { aviso = "Link copiado"; return }
         Task {
             let agente = await pedido(m.url).agente
-            switch await Self.abreSozinho(m.url, agente: agente) {
+            switch await Self.abreSozinho(m.url, agente: agente, aoVivo: m.aoVivo) {
             case true?: aviso = m.aoVivo ? "Link da transmissão copiado" : "Link do vídeo copiado"
             case false?: aviso = "Link copiado, mas este site só deixa tocar por dentro dele"
             case nil: aviso = "Link copiado"
@@ -102,7 +102,7 @@ extension Aba {
     }
 
     /// Sem cookies nem página de origem, como faria outro app. Nulo = não deu para saber.
-    private static func abreSozinho(_ url: URL, agente: String?) async -> Bool? {
+    private static func abreSozinho(_ url: URL, agente: String?, aoVivo: Bool) async -> Bool? {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 6
         let sessao = URLSession(configuration: c)
@@ -115,7 +115,7 @@ extension Aba {
         }
         guard let (mestre, base) = await le(url) else { return nil }
         guard mestre.contains("#EXTM3U") else { return false }
-        guard let filha = ListaHLS.qualidades(mestre, base: base).first?.lista else { return true }
-        return await le(filha).map { $0.0.contains("#EXTM3U") }
+        guard let filha = ListaHLS.qualidades(mestre, base: base).first?.lista else { return !ListaHLS.fachada(mestre, base: base, aoVivo: aoVivo) }
+        return await le(filha).map { $0.0.contains("#EXTM3U") && !ListaHLS.fachada($0.0, base: $0.1, aoVivo: aoVivo) }
     }
 }

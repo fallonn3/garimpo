@@ -31,7 +31,7 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         case "toque":
             guard naTela, aba.toque == nil, let t = Toque(mensagem: corpo) else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            aba.toque = t
+            if !MenuRapido.mostra(t, aba) { aba.toque = t }
         case "fotos":
             aba.recebe(corpo)
         case "blob":
@@ -53,6 +53,7 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         aba?.erro = nil
         aba?.semHTTPS = nil
         aba?.achados = Achados()
+        aba?.faixaFechada = false
         aba?.fotos = []
         aba?.recolhida = false
         aba?.temLeitura = false

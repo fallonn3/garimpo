@@ -23,6 +23,7 @@ struct TelaDoMenu: View {
                         linha("Copiar link", "doc.on.doc") { UIPasteboard.general.url = url; aba.aviso = "Link copiado" }
                     }
                     grupo {
+                        if aba.podeAvancar { linha("Avançar", "chevron.right") { aba.avanca() } }
                         linha(aba.mira ? "Desligar a mira" : "Mira: tocar captura", "scope") { aba.alternaMira() }
                         linha("Modo leitura", "doc.plaintext") { Task { await aba.abreLeitura() } }
                         linha(aba.traduzida ? "Ver original" : "Traduzir página", "character.bubble") { aba.traduz() }
@@ -30,7 +31,6 @@ struct TelaDoMenu: View {
                         linha(aba.computador ? "Versão de celular" : "Versão de computador", "desktopcomputer") { aba.alternaComputador() }
                         linha("Salvar em PDF", "doc.richtext") { Task { await aba.salvaPDF() } }
                         linha("Imprimir", "printer") { aba.imprime() }
-                        linha("Página inicial", "house") { aba.vaiParaInicio() }
                     }
                 }
                 grupo {

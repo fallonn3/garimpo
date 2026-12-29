@@ -9,9 +9,13 @@ if (location.search === '?montada') (async () => {
   v.src = 'hls/curto.mp4'; await v.play().catch(() => {});
   await new Promise((f) => setTimeout(f, 1500));
   const MS = window.ManagedMediaSource || window.MediaSource;
-  v.disableRemotePlayback = true; v.src = URL.createObjectURL(new MS());
+  v.disableRemotePlayback = true; v.src = URL.createObjectURL(MS ? new MS() : new Blob(['x'], { type: 'video/mp4' }));
   await (await fetch('/leva')).text();
   setInterval(async () => { await (await fetch('/vivo/agora.m3u8')).text(); s.textContent = 'MONTADA'; }, 2000);
 })();
-else { v.src = '/leva'; v.play().catch((e) => { s.textContent = 'erro ' + e; }); }
+else if (location.search === '?escolhe' && (window.ManagedMediaSource || window.MediaSource)) {
+  // Como os sites que, no player moderno, só pedem listas de fachada
+  s.textContent = 'PLAYER MODERNO'; v.src = URL.createObjectURL(new (window.ManagedMediaSource || window.MediaSource)());
+  fetch('/vivo/fachada.m3u8?_HLS_msn=362&_HLS_part=2').then((r) => r.text());
+} else { v.src = '/leva'; v.play().catch((e) => { s.textContent = 'erro ' + e; }); }
 </script>

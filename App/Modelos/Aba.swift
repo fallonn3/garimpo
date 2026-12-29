@@ -33,6 +33,13 @@ final class Aba: Identifiable {
     var achados = Achados()
     /// O que estava embaixo do dedo no "tocar e segurar"
     var toque: Toque?
+    /// Vídeo esperando a escolha da qualidade
+    var escolheQualidade: Midia?
+    /// A pessoa dispensou o aviso de vídeo desta página
+    var faixaFechada = false
+    @ObservationIgnored let dedo = Dedo()
+    /// Cor que o site pede para as barras em volta dele
+    var corDoSite: UIColor?
     /// Mira ligada: cada toque captura em vez de clicar
     var mira = false
     /// Barra encolhida enquanto a pessoa desce a página
@@ -156,6 +163,9 @@ final class Aba: Identifiable {
         }
         web = nil
         toque = nil
+        escolheQualidade = nil
+        faixaFechada = false
+        corDoSite = nil
         recolhida = false
         mira = false
         fotos = []
@@ -196,6 +206,8 @@ final class Aba: Identifiable {
         w.underPageBackgroundColor = UIColor(Cores.fundo)
         w.isFindInteractionEnabled = true
         w.customUserAgent = computador ? Self.agenteDeComputador : nil
+        dedo.cancelsTouchesInView = false
+        w.addGestureRecognizer(dedo)
         observa(w)
         web = w
         return w
@@ -343,6 +355,9 @@ final class Aba: Identifiable {
         olheiros = [
             w.scrollView.observe(\.contentOffset) { [weak self] s, _ in
                 MainActor.assumeIsolated { self?.rolou(s) }
+            },
+            w.observe(\.themeColor) { [weak self] w, _ in
+                MainActor.assumeIsolated { self?.corDoSite = w.themeColor }
             },
             w.observe(\.title, options: [.new]) { [weak self] w, _ in
                 MainActor.assumeIsolated { if let t = w.title, !t.isEmpty { self?.titulo = t } }

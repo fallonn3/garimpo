@@ -1,7 +1,7 @@
 import Nucleo
 import SwiftUI
 
-/// Digitar endereço ou busca. Fica embaixo, junto do teclado.
+/// Digitar endereço ou busca. Fica em cima, no lugar do endereço.
 struct TelaDeBusca: View {
     @Environment(Abas.self) private var abas
     @State private var texto = ""
@@ -25,6 +25,46 @@ struct TelaDeBusca: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Cores.apagado)
+                    TextField("Buscar ou digitar endereço", text: $texto)
+                        .focused($foco)
+                        .keyboardType(.webSearch)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .foregroundStyle(Cores.texto)
+                        .onSubmit(vai)
+                    if texto.isEmpty {
+                        // Botão da Apple: cola sem mostrar aquele pedido de permissão
+                        PasteButton(payloadType: String.self) { itens in
+                            guard let t = itens.first else { return }
+                            Task { @MainActor in
+                                texto = t
+                                vai()
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.capsule)
+                    } else {
+                        Button { texto = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Cores.apagado)
+                                .frame(width: 36, height: 44)
+                        }
+                        .accessibilityLabel("Limpar")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                .background(Cores.campo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                Button("Cancelar", action: fecha)
+                    .foregroundStyle(Cores.destaque(abas.atual.privada))
+            }
+            .padding(12)
+
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(abertas) { a in
@@ -69,46 +109,6 @@ struct TelaDeBusca: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture(perform: fecha)
-
-            HStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Cores.apagado)
-                    TextField("Buscar ou digitar endereço", text: $texto)
-                        .focused($foco)
-                        .keyboardType(.webSearch)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .foregroundStyle(Cores.texto)
-                        .onSubmit(vai)
-                    if texto.isEmpty {
-                        // Botão da Apple: cola sem mostrar aquele pedido de permissão
-                        PasteButton(payloadType: String.self) { itens in
-                            guard let t = itens.first else { return }
-                            Task { @MainActor in
-                                texto = t
-                                vai()
-                            }
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonBorderShape(.capsule)
-                    } else {
-                        Button { texto = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Cores.apagado)
-                                .frame(width: 36, height: 44)
-                        }
-                        .accessibilityLabel("Limpar")
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(Cores.campo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                Button("Cancelar", action: fecha)
-                    .foregroundStyle(Cores.destaque(abas.atual.privada))
-            }
-            .padding(12)
         }
         .background(Cores.fundo.ignoresSafeArea())
         .onAppear {

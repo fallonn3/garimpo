@@ -119,7 +119,7 @@ public struct Achados: Equatable, Sendable {
     public mutating func junta(_ nova: Midia) {
         if nova.protegida { temProtecao = true }
         // Uma qualidade de uma lista já conhecida: só conta o que ela revela (ao vivo, duração…)
-        if let d = donas[nova.id], let i = midias.firstIndex(where: { $0.id == d }) {
+        if let d = dona(nova.id), d != nova.id, let i = midias.firstIndex(where: { $0.id == d }) {
             midias[i].herda(nova)
             ordena()
             return
@@ -147,7 +147,7 @@ public struct Achados: Equatable, Sendable {
         if donas.count < 5000 {
             for f in nova.filhas where f != nova.id {
                 donas[f] = nova.id
-                if let i = midias.firstIndex(where: { $0.id == f }), let d = midias.firstIndex(where: { $0.id == nova.id }) {
+                if let i = midias.firstIndex(where: { $0.id != nova.id && Self.mesma(filha: f, pedida: $0.id) }), let d = midias.firstIndex(where: { $0.id == nova.id }) {
                     let filha = midias[i]
                     midias[d].herda(filha)
                     midias.remove(at: i)
@@ -155,6 +155,20 @@ public struct Achados: Equatable, Sendable {
             }
         }
         ordena()
+    }
+
+    private func dona(_ id: String) -> String? {
+        donas[id] ?? donas.first { Self.mesma(filha: $0.key, pedida: id) }?.value
+    }
+
+    /// Alguns players acrescentam coisas ao endereço que estava na lista principal: continua sendo a mesma qualidade.
+    /// O que já estava lá precisa estar igual, senão pode ser outro vídeo no mesmo caminho.
+    static func mesma(filha: String, pedida: String) -> Bool {
+        if filha == pedida { return true }
+        let f = filha.split(separator: "?", maxSplits: 1), p = pedida.split(separator: "?", maxSplits: 1)
+        guard let a = f.first, a == p.first else { return false }
+        let tem = Set(p.count > 1 ? p[1].split(separator: "&") : [])
+        return (f.count > 1 ? f[1].split(separator: "&") : []).allSatisfy(tem.contains)
     }
 
     private mutating func ordena() {
@@ -188,7 +202,7 @@ public struct Achados: Equatable, Sendable {
     /// Mídia do endereço; se for uma qualidade, devolve a lista principal.
     public func acha(_ url: URL?) -> Midia? {
         guard let u = url?.absoluteString else { return nil }
-        return midias.first { $0.id == (donas[u] ?? u) } ?? midias.first { $0.id == u }
+        return midias.first { $0.id == (dona(u) ?? u) } ?? midias.first { $0.id == u }
     }
 
     /// Para o toque num vídeo. `lista` é a última transmissão que aquela parte da página pediu.

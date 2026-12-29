@@ -51,6 +51,28 @@ final class MidiaTests: XCTestCase {
         }
     }
 
+    func testQualidadeComEnderecoAcrescentado() throws {
+        for antes in [true, false] {
+            var a = Achados()
+            let mestre = try XCTUnwrap(midia("https://a.com/m_auto.m3u8?k=1", "hls", ["principal": true, "filhas": ["https://b.com/480.m3u8?t=baixa&c=h264"]]))
+            let filha = try XCTUnwrap(midia("https://b.com/480.m3u8?t=baixa&c=h264&extra=v2&k=9", "hls", ["aoVivo": true]))
+            for m in antes ? [filha, mestre] : [mestre, filha] { a.junta(m) }
+            XCTAssertEqual(a.midias.map(\.id), ["https://a.com/m_auto.m3u8?k=1"])
+            XCTAssertEqual(a.para(video: nil, lista: filha.url).first?.id, "https://a.com/m_auto.m3u8?k=1")
+        }
+        // Mesmo caminho com outro número é outro vídeo
+        XCTAssertFalse(Achados.mesma(filha: "https://a.com/v.m3u8?id=1", pedida: "https://a.com/v.m3u8?id=2"))
+    }
+
+    func testListaDeFachada() throws {
+        let u = try XCTUnwrap(URL(string: "https://a.com/x.m3u8"))
+        XCTAssertTrue(ListaHLS.fachada("#EXTM3U\n#EXTINF:2,\nmedia.mp4\n#EXTINF:2,\nmedia.mp4\n", base: u, aoVivo: true))
+        XCTAssertTrue(ListaHLS.fachada("#EXTM3U\n#EXTINF:12,\nanuncio.m4s\n#EXT-X-ENDLIST\n", base: u, aoVivo: true))
+        XCTAssertFalse(ListaHLS.fachada("#EXTM3U\n#EXTINF:2,\n1.mp4\n#EXTINF:2,\n2.mp4\n", base: u, aoVivo: true))
+        // Um arquivo só, dividido em faixas, é normal
+        XCTAssertFalse(ListaHLS.fachada("#EXTM3U\n#EXTINF:2,\n#EXT-X-BYTERANGE:9@0\nt.mp4\n#EXTINF:2,\n#EXT-X-BYTERANGE:9@9\nt.mp4\n#EXT-X-ENDLIST", base: u, aoVivo: false))
+    }
+
     func testToqueNaLive() throws {
         var a = Achados()
         a.junta(try XCTUnwrap(midia("https://a.com/preto.mp4", "video", ["duracao": 3.0])))

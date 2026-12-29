@@ -7,6 +7,15 @@
   if (!canal || window.__garimpo) return;
   Object.defineProperty(window, '__garimpo', { value: true });
 
+  // No iPhone há dois jeitos de tocar: a página montar o vídeo pedaço por pedaço (ManagedMediaSource, sem link nenhum)
+  // ou entregar o link ao próprio iPhone. Sem o primeiro, como era até o iOS 17.0, o site usa o segundo e o link de verdade aparece.
+  // Se algum site precisar mesmo dele, "Site para computador" traz de volta.
+  if (/iPhone|iPod/.test(navigator.userAgent)) {
+    for (const n of ['ManagedMediaSource', 'ManagedSourceBuffer', 'ManagedSourceBufferList', 'MediaSource', 'WebKitMediaSource']) {
+      try { delete window[n]; } catch (e) {}
+    }
+  }
+
   const envia = canal.postMessage.bind(canal);
   const vistos = new Map(); // endereço -> última versão enviada
   const LIMITE = 300;
@@ -23,6 +32,9 @@
       const url = new URL(String(u), document.baseURI);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
       url.hash = '';
+      // "_HLS_msn=362&_HLS_part=2" pede só um pedacinho da live; o link que vale é sem isso.
+      // Mexe só neles: o resto pode estar assinado e tem de ficar letra por letra.
+      if (url.search.includes('_HLS_')) url.search = url.search.slice(1).split('&').filter((p) => !/^_HLS_(msn|part|skip)=/.test(p)).join('&');
       return url;
     } catch (e) { return null; }
   }

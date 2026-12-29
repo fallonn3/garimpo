@@ -24,7 +24,7 @@ struct Inicio: View {
                             .multilineTextAlignment(.center)
                     }
                 }
-                .padding(.top, 72)
+                .padding(.top, 48)
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 20) {
                     ForEach(Caderno.shared.favoritos) { a in

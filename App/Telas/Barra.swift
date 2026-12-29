@@ -1,13 +1,10 @@
 import Nucleo
 import SwiftUI
 
-/// Barra de baixo: endereço em cima, botões embaixo. O botão de mídia fica no centro, ao alcance do polegar.
-struct Barra: View {
+/// Em cima: endereço e, logo abaixo, o vídeo que a página está tocando.
+struct Topo: View {
     @Environment(Abas.self) private var abas
     let aba: Aba
-    @Binding var folha: TelaNavegador.Folha?
-    /// Segurar o botão de mídias liga a mira; soltar não pode abrir a lista
-    @State private var segurou = false
 
     private var cor: Color { Cores.destaque(aba.privada) }
 
@@ -15,7 +12,7 @@ struct Barra: View {
         if aba.recolhida { fina } else { inteira }
     }
 
-    /// Lendo a página, a barra encolhe e sobra tela. Um toque traz tudo de volta.
+    /// Lendo a página, as barras encolhem e sobra tela. Um toque traz tudo de volta.
     private var fina: some View {
         Button { withAnimation(.garimpo) { aba.recolhida = false } } label: {
             HStack(spacing: 8) {
@@ -23,33 +20,28 @@ struct Barra: View {
                 let n = aba.achados.principais.count
                 if n > 0 { Label("\(n)", systemImage: "play.square.stack.fill").font(.caption.bold()).foregroundStyle(cor) }
             }
-            .frame(maxWidth: .infinity, minHeight: 30)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 26)
+            .vidro(Capsule())
+            .frame(maxWidth: .infinity, minHeight: 34)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(Cores.fundo.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { progresso }
         .accessibilityLabel("Mostrar a barra")
     }
 
     private var inteira: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 0) {
             endereco
-            HStack(spacing: 0) {
-                botao("chevron.left", "Voltar", ativo: aba.podeVoltar) { aba.volta() }
-                botao("chevron.right", "Avançar", ativo: aba.podeAvancar) { aba.avanca() }
-                midias
-                downloads
-                abasAbertas
-                menu
-            }
+            FaixaDoVideo(aba: aba)
         }
+        .overlay(alignment: .bottom) { progresso }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .vidro(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .background(alignment: .top) {
-            Cores.fundo.ignoresSafeArea(edges: .bottom)
-        }
-        .overlay(alignment: .top) { progresso }
+        .padding(.top, 2).padding(.bottom, 8)
+        .animation(.garimpo, value: aba.faixaFechada)
+        .animation(.garimpo, value: aba.achados)
     }
 
     private var endereco: some View {
@@ -92,11 +84,10 @@ struct Barra: View {
             }
         }
         .padding(.leading, aba.url == nil ? 0 : 44) // mantém o nome do site no meio
-        .background(Cores.campo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        // Deslizar de lado troca de aba; para cima abre a grade
+        // Deslizar de lado troca de aba; para baixo abre a grade
         .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { g in
             let (x, y) = (g.translation.width, g.translation.height)
-            if abs(x) > abs(y), abs(x) > 50 { withAnimation(.garimpo) { abas.vizinha(x < 0 ? 1 : -1) } } else if y < -30 { abas.abreGrade() }
+            if abs(x) > abs(y), abs(x) > 50 { withAnimation(.garimpo) { abas.vizinha(x < 0 ? 1 : -1) } } else if y > 30 { abas.abreGrade() }
         })
     }
 
@@ -111,6 +102,34 @@ struct Barra: View {
         }
         .frame(height: 2)
         .accessibilityHidden(true)
+    }
+}
+
+/// Embaixo: os botões numa pílula, ao alcance do polegar.
+struct Barra: View {
+    @Environment(Abas.self) private var abas
+    let aba: Aba
+    @Binding var folha: TelaNavegador.Folha?
+    /// Segurar o botão de mídias liga a mira; soltar não pode abrir a lista
+    @State private var segurou = false
+
+    private var cor: Color { Cores.destaque(aba.privada) }
+
+    var body: some View {
+        if !aba.recolhida {
+            HStack(spacing: 0) {
+                botao("chevron.left", "Voltar", ativo: aba.podeVoltar) { aba.volta() }
+                botao("house", "Início", ativo: aba.url != nil) { aba.vaiParaInicio() }
+                midias
+                downloads
+                abasAbertas
+                menu
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .vidro(Capsule())
+            .padding(.horizontal, 12).padding(.top, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 
     private var midias: some View {

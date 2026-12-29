@@ -98,6 +98,15 @@ public enum ListaHLS {
         return saida
     }
 
+    /// Lista que não serve fora do site: todos os pedaços apontam para o mesmo arquivo de fachada,
+    /// ou uma live que vem com fim (um anúncio no lugar dela).
+    public static func fachada(_ texto: String, base: URL, aoVivo: Bool) -> Bool {
+        let l = pedacos(texto, base: base)
+        if aoVivo && l.completa { return true }
+        let videos = l.pedacos.filter { $0.duracao > 0 }
+        return videos.count > 1 && videos.allSatisfy { $0.url == videos[0].url && $0.tamanho == nil }
+    }
+
     /// `A=1,B="x,y"`: a vírgula dentro das aspas não separa.
     static func atributos(_ texto: String) -> [String: String] {
         var saida: [String: String] = [:]
