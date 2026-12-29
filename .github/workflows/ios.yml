@@ -101,7 +101,7 @@ jobs:
             R=0; usa || R=$?
           fi
           [ $R = 0 ] || FALHOU=1
-          grep -aE 'error:|Test Case|TEST ' tela.log || true
+          grep -aE 'error:|Test Case|TEST |COM O MESMO' tela.log || true
           grep PEDIDO servidor.log | head -20
           ls ~/Library/Logs/DiagnosticReports/Garimpo*.ips 2>/dev/null | while read f; do echo "error: QUEBROU"; grep -E '"symbol"|termination|asi|Fatal' "$f" | head -25; done || true
           test -z "$FALHOU"
