@@ -74,7 +74,7 @@ jobs:
           echo "ID=$ID" >> $GITHUB_ENV
           xcrun simctl boot $ID || true
           xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
-            CODE_SIGN_IDENTITY=- build-for-testing > testes.log 2>&1 || { grep -E 'error:' testes.log | sort -u; exit 1; }
+            CODE_SIGN_IDENTITY=- build-for-testing > testes.log 2>&1 || { grep -E 'error:|^ld: ' testes.log | sort -u; exit 1; }
           xcrun simctl bootstatus $ID -b
       - name: Usar o app
         run: |

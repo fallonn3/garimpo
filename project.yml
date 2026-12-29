@@ -30,7 +30,7 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: App/Antigos/Garimpo-Ponte.h
         CLANG_ENABLE_OBJC_ARC: YES
         # Só existe no iOS 26: opcional, senão o app não abre nos anteriores
-        OTHER_LDFLAGS: ["$(inherited)", "-weak-lswiftWebKit"]
+        OTHER_LDFLAGS: ["$(inherited)", "-Wl,-weak_library,$(SDKROOT)/usr/lib/swift/libswiftWebKit.tbd"]
     info:
       path: App/Info.plist
       properties:

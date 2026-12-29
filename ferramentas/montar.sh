@@ -14,7 +14,7 @@ if ! xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -configuration Releas
   -IDEBuildingContinueBuildingAfterErrors=YES CURRENT_PROJECT_VERSION="$NUMERO" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > build.log 2>&1; then
   echo "===== ERROS (copie daqui para baixo) ====="
-  grep -E 'error:' build.log | sort -u || true
+  grep -E 'error:|^ld: |Undefined symbols|referenced from' build.log | sort -u || true
   tail -30 build.log
   exit 1
 fi
