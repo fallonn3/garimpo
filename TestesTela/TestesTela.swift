@@ -47,6 +47,16 @@ final class TestesTela: XCTestCase {
         if s.alerts.firstMatch.waitForExistence(timeout: 6) { s.alerts.buttons.element(boundBy: s.alerts.buttons.count - 1).tap() }
     }
 
+    /// Os botões do player somem sozinhos: se já sumiram, um toque traz de volta.
+    private func fechaPlayer() {
+        let x = app.buttons["Fechar o player"]
+        for _ in 0..<3 {
+            if !x.exists { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).tap() }
+            if x.waitForExistence(timeout: 3) { return x.tap() }
+        }
+        XCTFail("os botões do player não voltaram")
+    }
+
     private func downloads() { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap() }
 
     private func linha(_ texto: String) -> XCUIElement {
@@ -103,7 +113,7 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(app.staticTexts["0:05"].firstMatch.waitForExistence(timeout: 10), "o vídeo não tocou")
         foto("08-player-\(qual)")
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
-        app.buttons["Fechar o player"].tap()
+        fechaPlayer()
     }
 
     func test3HLSemTS() { hls("ts") }
@@ -158,13 +168,14 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         sleep(2) // a lista ainda está se arrumando
         // Só dentro da lista: o aviso "Pronto: ... ao vivo.mp4" fica uns segundos na página, atrás da folha
-        print("COM O MESMO NOME:", app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'ao vivo.mp4'")).allElementsBoundByIndex.map(\.label))
+        // Uma foto só da tela: perguntar um por um falha quando o aviso some no meio
+        print("COM O MESMO NOME:", app.debugDescription.split(separator: "\n").filter { $0.contains("ao vivo.mp4") }.map { $0.trimmingCharacters(in: .whitespaces) })
         app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'ao vivo.mp4'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10), "a gravação não abriu")
         sleep(3)
         foto("27-gravacao-tocando")
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
-        app.buttons["Fechar o player"].tap()
+        fechaPlayer()
     }
 
     func testCMiraEGaleria() {
