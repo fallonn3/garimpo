@@ -82,7 +82,7 @@ struct TelaDeMidias: View {
 }
 
 /// Imagem do vídeo com as etiquetas por cima.
-struct Miniatura: View {
+struct MiniaturaDeMidia: View {
     let aba: Aba
     let midia: Midia
     let vitrine: Vitrine
@@ -144,7 +144,7 @@ private struct CartaoDeMidia: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { assiste() } label: {
-                Miniatura(aba: aba, midia: midia, vitrine: vitrine)
+                MiniaturaDeMidia(aba: aba, midia: midia, vitrine: vitrine)
                     .overlay {
                         if toca && vitrine.fotos[midia.id] != nil {
                             Image(systemName: "play.fill").font(.system(size: 22)).foregroundStyle(.white)

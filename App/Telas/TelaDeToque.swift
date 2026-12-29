@@ -16,7 +16,7 @@ struct TelaDeToque: View {
                 ForEach(midias) { m in
                     Section(m.tipo == .audio ? "Áudio" : "Vídeo") {
                         HStack(spacing: 12) {
-                            Miniatura(aba: aba, midia: m, vitrine: vitrine, pequena: true).frame(width: 112)
+                            MiniaturaDeMidia(aba: aba, midia: m, vitrine: vitrine, pequena: true).frame(width: 112)
                             Text([m.titulo.isEmpty ? aba.nome : m.titulo, m.detalhes].filter { !$0.isEmpty }.joined(separator: "\n"))
                                 .font(.subheadline)
                                 .foregroundStyle(Cores.apagado)
