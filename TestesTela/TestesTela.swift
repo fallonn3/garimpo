@@ -158,7 +158,10 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         sleep(2) // a lista ainda está se arrumando
         linha("ao vivo.mp4").tap()
-        XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10))
+        if !app.buttons["Fechar o player"].waitForExistence(timeout: 10) {
+            linha("ao vivo.mp4").tap()
+            XCTFail("a gravação não abriu no primeiro toque; no segundo: \(app.buttons["Fechar o player"].waitForExistence(timeout: 10))")
+        }
         sleep(3)
         foto("27-gravacao-tocando")
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)

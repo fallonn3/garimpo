@@ -54,10 +54,10 @@ struct Biblioteca: View {
                 if b.itens.contains(where: { $0.estado == .pronto }) || !b.pastas.isEmpty {
                     Section {
                         ForEach(prontos) { i in
-                            LinhaPronta(item: i, mostraPasta: pasta == nil)
-                                .contentShape(Rectangle())
-                                .onTapGesture { if modo == .inactive { abre(i) } else if escolhidos.remove(i.id) == nil { escolhidos.insert(i.id) } }
-                                .accessibilityAddTraits(.isButton)
+                            Button { if modo == .inactive { abre(i) } else if escolhidos.remove(i.id) == nil { escolhidos.insert(i.id) } } label: {
+                                LinhaPronta(item: i, mostraPasta: pasta == nil).contentShape(Rectangle())
+                            }
+                                .buttonStyle(.plain)
                                 .contextMenu { menu(i) }
                                 .swipeActions {
                                     Button("Apagar", role: .destructive) { b.apaga(i.id) }
