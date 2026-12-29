@@ -1,0 +1,112 @@
+import Nucleo
+import SwiftUI
+
+/// Digitar endereço ou busca. Fica embaixo, junto do teclado.
+struct TelaDeBusca: View {
+    @Environment(Abas.self) private var abas
+    @State private var texto = ""
+    @FocusState private var foco: Bool
+
+    private var abertas: [Aba] {
+        let t = texto.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return [] }
+        // Não mistura: aba privada não aparece na busca de uma normal, nem o contrário
+        return Array(abas.de(privada: abas.atual.privada).filter {
+            $0 !== abas.atual && $0.url != nil
+                && ($0.nome.localizedCaseInsensitiveContains(t) || ($0.url?.absoluteString.localizedCaseInsensitiveContains(t) ?? false))
+        }.prefix(4))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(abertas) { a in
+                        Button {
+                            abas.seleciona(a)
+                            fecha()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "square.on.square").foregroundStyle(Cores.destaque(a.privada))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(a.nome).foregroundStyle(Cores.texto).lineLimit(1)
+                                    Text("Ir para a aba aberta").font(.caption).foregroundStyle(Cores.apagado)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(14)
+                            .background(Cores.cartao, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(BotaoVivo())
+                    }
+                }
+                .padding(16)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: fecha)
+
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Cores.apagado)
+                    TextField("Buscar ou digitar endereço", text: $texto)
+                        .focused($foco)
+                        .keyboardType(.webSearch)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .foregroundStyle(Cores.texto)
+                        .onSubmit(vai)
+                    if texto.isEmpty {
+                        // Botão da Apple: cola sem mostrar aquele pedido de permissão
+                        PasteButton(payloadType: String.self) { itens in
+                            guard let t = itens.first else { return }
+                            Task { @MainActor in
+                                texto = t
+                                vai()
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.capsule)
+                    } else {
+                        Button { texto = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Cores.apagado)
+                                .frame(width: 36, height: 44)
+                        }
+                        .accessibilityLabel("Limpar")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                .background(Cores.campo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                Button("Cancelar", action: fecha)
+                    .foregroundStyle(Cores.destaque(abas.atual.privada))
+            }
+            .padding(12)
+        }
+        .background(Cores.fundo.ignoresSafeArea())
+        .onAppear {
+            // Só mostra o endereço se for uma página de verdade
+            if let u = abas.atual.url, u.scheme != "about" { texto = u.absoluteString }
+            foco = true
+        }
+        .task {
+            // Já deixa tudo selecionado, para digitar por cima
+            try? await Task.sleep(for: .milliseconds(250))
+            UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+        }
+    }
+
+    private func vai() {
+        guard !texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        abas.vai(texto)
+        fecha()
+    }
+
+    private func fecha() {
+        foco = false
+        withAnimation(.garimpo) { abas.buscando = false }
+    }
+}
