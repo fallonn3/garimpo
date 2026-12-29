@@ -13,7 +13,7 @@ struct TelaDoMenu: View {
                     bloco("Nova aba", "plus.square") { abas.nova(privada: false) }
                     bloco("Aba privada", "eye.slash") { abas.nova(privada: true) }
                     outra("Favoritos", "star.fill", .caderno)
-                    outra("QR code", "qrcode.viewfinder", .qr)
+                    outra("Ajustes", "gearshape", .ajustes)
                 }
                 if let url = aba.url {
                     let favorito = Caderno.shared.ehFavorito(url)
@@ -34,7 +34,7 @@ struct TelaDoMenu: View {
                 }
                 grupo {
                     if aba.url != nil { Button { folha = .site } label: { rotulo("Ajustes deste site", "slider.horizontal.3") } }
-                    Button { folha = .ajustes } label: { rotulo("Ajustes", "gearshape") }
+                    Button { folha = .qr } label: { rotulo("Ler QR code", "qrcode.viewfinder") }
                 }
             }
             .buttonStyle(BotaoVivo())

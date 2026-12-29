@@ -54,7 +54,8 @@ jobs:
       fail-fast: false
       matrix:
         maquina: [macos-26, macos-15]
-        vez: [1, 2]
+        # Metade dos testes em cada máquina, para acabar antes
+        parte: [a, b]
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 35
     steps:
@@ -82,9 +83,11 @@ jobs:
           # Rosto de mentira: o simulador aceita o Face ID sozinho
           xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           (while sleep 2; do xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done) > /dev/null 2>&1 &
+          if [ ${{ matrix.parte }} = a ]; then T="test1SegurarNoVideoEBaixar test3HLSemTS test4HLSemFMP4 test5HLScomSomSeparado"; else T="test2SegurarNaFoto test6LeituraNoturnoEJanela test7Cofre test8Inicio"; fi
+          SO=(); for t in $T; do SO+=(-only-testing:TestesTela/TestesTela/$t); done
           usa() {
             xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
-              -parallel-testing-enabled NO test-without-building > tela.log 2>&1 &
+              -parallel-testing-enabled NO "${SO[@]}" test-without-building > tela.log 2>&1 &
             P=$!
             # Às vezes o simulador trava antes do primeiro teste: desiste em 5 minutos
             for i in $(seq 60); do sleep 5; grep -q "Test Case" tela.log && break; kill -0 $P 2>/dev/null || break; done
@@ -105,6 +108,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos-${{ matrix.maquina }}-${{ matrix.vez }}
+          name: fotos-${{ matrix.maquina }}-${{ matrix.parte }}
           path: /tmp/garimpo-fotos
           retention-days: 7

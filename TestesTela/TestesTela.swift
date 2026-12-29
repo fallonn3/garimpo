@@ -34,6 +34,12 @@ final class TestesTela: XCTestCase {
         sleep(1)
     }
 
+    /// Primeira vez do Face ID: o iPhone pergunta se o app pode usar.
+    private func permiteFaceID() {
+        let s = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if s.alerts.firstMatch.waitForExistence(timeout: 6) { s.alerts.buttons.element(boundBy: s.alerts.buttons.count - 1).tap() }
+    }
+
     private func downloads() { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap() }
 
     private func linha(_ texto: String) -> XCUIElement {
@@ -136,8 +142,13 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(f.waitForExistence(timeout: 20))
         f.press(forDuration: 1.2)
         toca("Guardar no cofre")
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20), "o cofre não respondeu")
-        foto("15-cofre-aviso")
+        sleep(1)
+        foto("15-cofre-pede")
+        if !app.alerts.firstMatch.exists { permiteFaceID() }
+        let respondeu = app.alerts.firstMatch.waitForExistence(timeout: 20)
+        foto("15a-cofre")
+        XCTAssertTrue(respondeu, "o cofre não respondeu")
+        foto("15b-cofre-aviso")
         XCTAssertTrue(app.alerts["Guardado no cofre"].exists, "cofre: " + app.alerts.firstMatch.label)
         app.alerts.buttons.firstMatch.tap()
         app.buttons["Cofre"].firstMatch.tap()

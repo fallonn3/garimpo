@@ -15,7 +15,9 @@ struct TelaDoCofre: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(Cores.fundo)
         .alert(cofre.erro ?? "", isPresented: Binding(get: { cofre.erro != nil }, set: { if !$0 { cofre.erro = nil } })) { Button("OK") {} }
-        .onDisappear { cofre.fecha() }
+        .quickLookPreview(Binding(get: { cofre.vendo }, set: { cofre.vendo = $0 }))
+        // A foto e o player abrem por cima e também contam como "sumir": nesse caso segue aberto
+        .onDisappear { if cofre.vendo == nil && !Tocador.shared.tocaDoCofre { cofre.fecha() } }
     }
 
     private var lista: some View {
@@ -42,7 +44,6 @@ struct TelaDoCofre: View {
             if cofre.itens.isEmpty { ContentUnavailableView("Cofre vazio", systemImage: "lock.open", description: Text("Nos downloads, segure um arquivo e escolha “Guardar no cofre”.")) }
             if cofre.trabalhando { ProgressView("Um instante…").padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
         }
-        .quickLookPreview(Binding(get: { cofre.vendo }, set: { cofre.vendo = $0 }))
         .confirmationDialog("Apagar do cofre? Não dá para desfazer.", isPresented: Binding(get: { apagando != nil }, set: { if !$0 { apagando = nil } }), titleVisibility: .visible) {
             Button("Apagar", role: .destructive) { if let a = apagando { cofre.apaga(a) } }
             Button("Cancelar", role: .cancel) {}
