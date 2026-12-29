@@ -42,15 +42,22 @@ struct Biblioteca: View {
     var body: some View {
         NavigationStack {
             List(selection: $escolhidos) {
+                if !b.andando.isEmpty {
+                    Section("Em andamento") {
+                        ForEach(b.andando) { LinhaAndando(item: $0).selectionDisabled() }
+                            .onDelete { q in q.map { b.andando[$0].id }.forEach { b.apaga($0) } }
+                    }
+                    .listRowBackground(Cores.cartao)
+                }
                 Section { NavigationLink { TelaDoCofre() } label: { Label("Cofre", systemImage: "lock.fill") }.selectionDisabled() }
                     .listRowBackground(Cores.cartao)
                 if b.itens.contains(where: { $0.estado == .pronto }) || !b.pastas.isEmpty {
                     Section {
                         ForEach(prontos) { i in
-                            Button { if modo == .inactive { abre(i) } else if escolhidos.remove(i.id) == nil { escolhidos.insert(i.id) } } label: {
-                                LinhaPronta(item: i, mostraPasta: pasta == nil).contentShape(Rectangle())
-                            }
-                                .buttonStyle(.plain)
+                            LinhaPronta(item: i, mostraPasta: pasta == nil)
+                                .contentShape(Rectangle())
+                                .onTapGesture { if modo == .inactive { abre(i) } else if escolhidos.remove(i.id) == nil { escolhidos.insert(i.id) } }
+                                .accessibilityAddTraits(.isButton)
                                 .contextMenu { menu(i) }
                                 .swipeActions {
                                     Button("Apagar", role: .destructive) { b.apaga(i.id) }
@@ -65,7 +72,6 @@ struct Biblioteca: View {
             .environment(\.editMode, $modo)
             .scrollContentBackground(.hidden)
             .background(Cores.fundo)
-            .safeAreaInset(edge: .top, spacing: 0) { if !b.andando.isEmpty { andamento } }
             .overlay {
                 if b.itens.isEmpty {
                     ContentUnavailableView("Nenhum download", systemImage: "arrow.down.circle", description: Text("Segure o dedo num vídeo, numa foto ou num link para baixar.")).allowsHitTesting(false)
@@ -89,29 +95,6 @@ struct Biblioteca: View {
             }
             .onAppear { b.sincroniza() }
         }
-    }
-
-    /// Fica fora da lista: a linha que some logo depois de "Parar e salvar" fazia a lista perder o toque seguinte.
-    private var andamento: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Em andamento").font(.footnote.weight(.semibold)).foregroundStyle(Cores.apagado).padding(.leading, 16)
-            // Até três cabem inteiros; com mais, rola aqui dentro
-            if b.andando.count > 3 { ScrollView { andando }.frame(height: 260) } else { andando }
-        }
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(Cores.fundo)
-    }
-
-    private var andando: some View {
-        VStack(spacing: 0) {
-            ForEach(b.andando) { i in
-                LinhaAndando(item: i)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .contentShape(Rectangle())
-                    .contextMenu { Button("Apagar", systemImage: "trash", role: .destructive) { b.apaga(i.id) } }
-            }
-        }
-        .background(Cores.cartao, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var filtros: some View {
@@ -292,13 +275,6 @@ private struct LinhaAndando: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(item.estado == .falhou ? "Tentar de novo" : item.estado == .pausado ? "Continuar" : "Pausar")
-            if item.estado == .falhou || item.estado == .pausado {
-                Button { Baixador.shared.apaga(item.id) } label: {
-                    Image(systemName: "xmark").foregroundStyle(Cores.apagado).frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Cancelar download")
-            }
         }
     }
 

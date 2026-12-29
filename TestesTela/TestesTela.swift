@@ -157,11 +157,10 @@ final class TestesTela: XCTestCase {
         toca("Parar e salvar")
         XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         sleep(2) // a lista ainda está se arrumando
-        linha("ao vivo.mp4").tap()
-        if !app.buttons["Fechar o player"].waitForExistence(timeout: 10) {
-            linha("ao vivo.mp4").tap()
-            XCTFail("a gravação não abriu no primeiro toque; no segundo: \(app.buttons["Fechar o player"].waitForExistence(timeout: 10))")
-        }
+        // Só dentro da lista: o aviso "Pronto: ... ao vivo.mp4" fica uns segundos na página, atrás da folha
+        print("COM O MESMO NOME:", app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'ao vivo.mp4'")).allElementsBoundByIndex.map(\.label))
+        app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'ao vivo.mp4'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10), "a gravação não abriu")
         sleep(3)
         foto("27-gravacao-tocando")
         XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
