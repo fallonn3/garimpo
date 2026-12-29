@@ -34,7 +34,7 @@ const paginas = {
     <div class=c style="background-image:url(/fundo.png)"></div><p style="height:100px">só texto</p>
     <div class=c id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<video src="/oculto.mp4" style="width:300px;height:100px"></video>';window.fim=1</script>`,
   '/dificil': `<style>*{margin:0}.c{position:relative;height:100px;width:300px}.c>*{position:absolute;inset:0;width:300px;height:100px}</style>
-    <div class=c><img id=a src="/mini.jpg" data-original="/grande.jpg" style="pointer-events:none"><div onclick="window.abriu=1"></div></div>
+    <div class=c><img id=a src="/mini.jpg" data-original="grande.jpg" style="pointer-events:none"><div onclick="window.abriu=1"></div></div>
     <div class=c><canvas id=t width=30 height=10></canvas></div>
     <div class=c><img id=b></div>
     <p class=c>texto</p>

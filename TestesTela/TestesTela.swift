@@ -6,6 +6,12 @@ final class TestesTela: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// Falhou: guarda como a tela estava, para dar para ver o motivo.
+    override func record(_ issue: XCTIssue) {
+        foto("falhou-" + name.filter(\.isLetter))
+        super.record(issue)
+    }
+
     private func abre(_ pagina: String) {
         app.launchEnvironment["GARIMPO_ABRE"] = "http://127.0.0.1:8123/" + pagina
         app.launch()

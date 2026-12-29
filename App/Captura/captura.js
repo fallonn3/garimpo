@@ -317,7 +317,7 @@
     for (const a of img.attributes) {
       if (!/^data-/.test(a.name) || !a.value || a.value.length > 8000) continue;
       if (/srcset/.test(a.name)) l.push(doConjunto(a.value));
-      else if (/^(https?:|\/|\.)/.test(a.value) && /src|orig|full|large|zoom|hi-?res|image|img|url|big/.test(a.name)) l.push(a.value);
+      else if ((/^(https?:|\/|\.)/.test(a.value) || FOTO.test(a.value.split(/[?#]/)[0])) && /src|orig|full|large|zoom|hi-?res|image|img|url|big/.test(a.name)) l.push(a.value);
     }
     const link = img.closest('a[href]');
     if (link && FOTO.test(link.pathname || '')) l.push(link.href);

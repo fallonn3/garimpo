@@ -107,15 +107,15 @@ extension Aba {
         c.timeoutIntervalForRequest = 6
         let sessao = URLSession(configuration: c)
         defer { sessao.finishTasksAndInvalidate() }
-        func le(_ u: URL) async -> String? {
+        func le(_ u: URL) async -> (String, URL)? {
             var r = URLRequest(url: u)
             if let agente { r.setValue(agente, forHTTPHeaderField: "User-Agent") }
             guard let (d, resposta) = try? await sessao.data(for: r) else { return nil }
-            return (resposta as? HTTPURLResponse)?.statusCode == 200 ? String(decoding: d.prefix(2_000_000), as: UTF8.self) : ""
+            return (resposta as? HTTPURLResponse)?.statusCode == 200 ? (String(decoding: d.prefix(2_000_000), as: UTF8.self), resposta.url ?? u) : ("", u)
         }
-        guard let mestre = await le(url) else { return nil }
+        guard let (mestre, base) = await le(url) else { return nil }
         guard mestre.contains("#EXTM3U") else { return false }
-        guard let filha = ListaHLS.qualidades(mestre, base: url).first?.lista else { return true }
-        return await le(filha).map { $0.contains("#EXTM3U") }
+        guard let filha = ListaHLS.qualidades(mestre, base: base).first?.lista else { return true }
+        return await le(filha).map { $0.0.contains("#EXTM3U") }
     }
 }

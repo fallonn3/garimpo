@@ -22,17 +22,21 @@ struct BaixaHLS: Sendable {
     func baixa() async throws -> URL {
         try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
         var lista = item.url, som: URL?
-        let texto = try await leTexto(item.url)
-        let q = ListaHLS.qualidades(texto, base: item.url)
+        let (texto, base) = try await leTexto(item.url)
+        let q = ListaHLS.qualidades(texto, base: base)
         if !q.isEmpty {
             let escolhida = q.first { $0.banda == item.banda } ?? q[0]
             guard let u = escolhida.lista else { throw ErroDeMidia("A lista deste vídeo veio incompleta.") }
             lista = u
             som = escolhida.audio
         }
-        let v = ListaHLS.pedacos(q.isEmpty ? texto : try await leTexto(lista), base: lista)
+        let (corpo, chegou) = q.isEmpty ? (texto, base) : try await leTexto(lista)
+        let v = ListaHLS.pedacos(corpo, base: chegou)
         var a: ListaDePedacos?
-        if let som { a = ListaHLS.pedacos(try await leTexto(som), base: som) }
+        if let som {
+            let (t, b) = try await leTexto(som)
+            a = ListaHLS.pedacos(t, base: b)
+        }
         for l in [v, a].compactMap({ $0 }) {
             if l.cifrada { throw ErroDeMidia("Este vídeo é criptografado. Baixe na opção “Dentro do Garimpo”.") }
             if !l.completa { throw ErroDeMidia("Este vídeo ainda está ao vivo.") }
@@ -63,8 +67,8 @@ struct BaixaHLS: Sendable {
         var espera = 2.0, sumiu: Date?
 
         func abre() async throws {
-            let texto = try await leTexto(item.url)
-            let q = ListaHLS.qualidades(texto, base: item.url)
+            let (texto, base) = try await leTexto(item.url)
+            let q = ListaHLS.qualidades(texto, base: base)
             let escolhida = q.first { $0.banda == item.banda } ?? q.first
             let novas = [(escolhida?.lista ?? item.url, false)] + (escolhida?.audio.map { [($0, true)] } ?? [])
             trilhas = novas.map { n in
@@ -76,7 +80,8 @@ struct BaixaHLS: Sendable {
         func umaVolta() async throws -> Bool {
             var acabou = false
             for i in trilhas.indices {
-                let l = ListaHLS.pedacos(try await leTexto(trilhas[i].url), base: trilhas[i].url)
+                let (texto, base) = try await leTexto(trilhas[i].url)
+                let l = ListaHLS.pedacos(texto, base: base)
                 if l.cifrada { throw ErroDeMidia("Esta transmissão é criptografada e não dá para gravar.") }
                 espera = min(max(l.alvo / 2, 1), 4)
                 acabou = acabou || l.completa
@@ -153,10 +158,11 @@ struct BaixaHLS: Sendable {
         return r
     }
 
-    private func leTexto(_ u: URL) async throws -> String {
+    /// O texto e o endereço onde ele estava: se o servidor redirecionou, os pedaços partem de lá.
+    private func leTexto(_ u: URL) async throws -> (String, URL) {
         let (d, r) = try await Self.sessao.data(for: pedido(u))
         try confere(r)
-        return String(decoding: d, as: UTF8.self)
+        return (String(decoding: d, as: UTF8.self), r.url ?? u)
     }
 
     private func confere(_ r: URLResponse) throws {
