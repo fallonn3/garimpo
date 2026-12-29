@@ -22,6 +22,8 @@ grep -E 'warning:' build.log | sort -u || true
 
 APP=build/Build/Products/Release-iphoneos/Garimpo.app
 for f in captura.js pagina.js PlugIns/GarimpoWidgets.appex/GarimpoWidgets; do test -f "$APP/$f" || { echo "error: $f ficou fora do pacote"; exit 1; }; done
+if nm -u "$APP/Garimpo" | grep '6WebKitE'; then echo "error: usa função do WebKit que só existe no iOS 26"; exit 1; fi
+if otool -L "$APP/Garimpo" | grep swiftWebKit | grep -v weak; then echo "error: libswiftWebKit obrigatória"; exit 1; fi
 rm -rf Payload Garimpo.ipa
 mkdir Payload
 cp -R "$APP" Payload/

@@ -235,7 +235,12 @@ final class Aba: Identifiable {
     /// Roda uma função nossa na página, num mundo que o site não enxerga.
     @discardableResult
     func chama(_ js: String, _ dados: [String: Any] = [:]) async throws -> Any? {
-        try await web?.callAsyncJavaScript(js, arguments: dados, in: nil, contentWorld: .defaultClient)
+        guard let web else { return nil }
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<Any?, Error>) in
+            web.garimpoRoda(js, dados: dados) { valor, erro in
+                if let erro { c.resume(throwing: erro) } else { c.resume(returning: valor) }
+            }
+        }
     }
 
     func alternaComputador() {
@@ -259,7 +264,9 @@ final class Aba: Identifiable {
     }
 
     func salvaPDF() async {
-        guard let web, let dados = try? await web.pdf(configuration: WKPDFConfiguration()) else { aviso = "Não deu para fazer o PDF."; return }
+        guard let web else { return }
+        let feito: Data? = await withCheckedContinuation { c in web.garimpoPDF { d, _ in c.resume(returning: d) } }
+        guard let dados = feito else { aviso = "Não deu para fazer o PDF."; return }
         let arquivo = FileManager.default.temporaryDirectory.appendingPathComponent(NomeDeArquivo.monta(titulo: nome, sugerido: "pagina.pdf", url: url ?? URL(string: "https://x/")!, mime: nil))
         try? dados.write(to: arquivo)
         aviso = Baixador.shared.importa(arquivo, move: true, pagina: url) ? "PDF salvo nos downloads" : "Não deu para salvar o PDF."

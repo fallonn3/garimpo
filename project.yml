@@ -27,6 +27,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fallonn3.garimpo
         TARGETED_DEVICE_FAMILY: "1" # precisa estar aqui: o XcodeGen põe iPad por conta própria
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: App/Antigos/Garimpo-Ponte.h
+        CLANG_ENABLE_OBJC_ARC: YES
+        # Só existe no iOS 26: opcional, senão o app não abre nos anteriores
+        OTHER_LDFLAGS: ["$(inherited)", "-weak-lswiftWebKit"]
     info:
       path: App/Info.plist
       properties:
