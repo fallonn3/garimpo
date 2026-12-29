@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       testes:
-        description: Só estes testes de tela, sem gerar o .ipa (nomes separados por espaço)
+        description: Só estes testes de tela, sem o .ipa (nomes separados por espaço); 'nenhum' gera só o .ipa
         default: ''
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ inputs.testes != '' }}
+  group: ios-${{ inputs.testes == 'nenhum' && 'ipa' || inputs.testes != '' }}
   cancel-in-progress: true
 jobs:
   # Máquina barata primeiro: se as regras falharem, para aqui sem ligar o Mac
@@ -30,7 +30,7 @@ jobs:
           retention-days: 7
   ipa:
     needs: regras
-    if: inputs.testes == ''
+    if: inputs.testes == '' || inputs.testes == 'nenhum'
     # falta máquina Mac com frequência: pede dois tipos e vale a que aparecer primeiro
     strategy:
       fail-fast: false
@@ -55,6 +55,7 @@ jobs:
   # Usa o app de verdade no simulador e tira fotos das telas
   tela:
     needs: regras
+    if: inputs.testes != 'nenhum'
     strategy:
       fail-fast: false
       matrix:
