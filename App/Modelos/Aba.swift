@@ -79,6 +79,7 @@ final class Aba: Identifiable {
         semHTTPS = nil
         estado = nil
         url = destino
+        guard dono?.temJanela ?? false else { return } // abre sozinha quando a janela chegar
         cria().load(URLRequest(url: destino))
     }
 
@@ -114,7 +115,7 @@ final class Aba: Identifiable {
 
     func acorda() {
         ultimoUso = Date()
-        guard web == nil, let url else { return }
+        guard web == nil, let url, dono?.temJanela ?? false else { return }
         let nova = cria()
         if let estado {
             nova.interactionState = estado

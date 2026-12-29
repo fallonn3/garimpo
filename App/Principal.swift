@@ -64,6 +64,7 @@ struct Raiz: View {
                 .zIndex(3)
             }
         }
+        .background { VigiaDaJanela() }
         .onChange(of: fase) { _, nova in
             if nova == .background {
                 abas.salva()
@@ -79,6 +80,20 @@ struct Raiz: View {
             abas.poupaMemoria(manter: 0)
         }
     }
+}
+
+/// Avisa quando o app já tem janela, a hora certa de criar as páginas.
+private struct VigiaDaJanela: UIViewRepresentable {
+    final class Vista: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            // Um instante depois, para não mexer nas telas no meio do desenho
+            if window != nil { DispatchQueue.main.async { Abas.shared.chegouJanela() } }
+        }
+    }
+
+    func makeUIView(context: Context) -> Vista { Vista() }
+    func updateUIView(_ v: Vista, context: Context) {}
 }
 
 /// Janela própria, acima de folhas e do player: nada escapa da trava.

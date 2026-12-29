@@ -28,6 +28,12 @@ final class TestesTela: XCTestCase {
         b.tap()
     }
 
+    /// Espera a animação do menu acabar antes de escolher.
+    private func menu() {
+        toca("Mais opções")
+        sleep(1)
+    }
+
     private func downloads() { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap() }
 
     private func linha(_ texto: String) -> XCUIElement {
@@ -100,11 +106,10 @@ final class TestesTela: XCTestCase {
         sleep(2)
         foto("10-leitura")
         toca("Pronto")
-        toca("Mais opções")
-        sleep(1)
+        menu()
         foto("11-menu")
         toca("Favoritar")
-        toca("Mais opções")
+        menu()
         toca("Ajustes")
         sleep(1)
         foto("12-ajustes")
@@ -113,7 +118,7 @@ final class TestesTela: XCTestCase {
         toca("Pronto")
         sleep(1)
         foto("13-noturno")
-        toca("Mais opções")
+        menu()
         toca("Favoritos e histórico")
         XCTAssertTrue(linha("Notícia de teste").waitForExistence(timeout: 5), "não favoritou")
         toca("Histórico")
@@ -144,13 +149,14 @@ final class TestesTela: XCTestCase {
     }
 
     func test8Inicio() {
+        // Endereço sem página: começa na tela inicial
         app.launch()
         sleep(3)
-        toca("Mais opções")
+        menu()
         toca("Nova aba privada")
         sleep(1)
         foto("18-privada")
-        toca("Mais opções")
+        menu()
         toca("Nova aba")
         sleep(1)
         foto("19-inicio")

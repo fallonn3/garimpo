@@ -25,8 +25,8 @@ struct Barra: View {
         .padding(.top, 8)
         .background(alignment: .top) {
             Cores.fundo.ignoresSafeArea(edges: .bottom)
-            progresso
         }
+        .overlay(alignment: .top) { progresso }
     }
 
     private var endereco: some View {

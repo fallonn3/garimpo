@@ -16,6 +16,15 @@ final class Abas {
     /// Muda quando o app tranca: as telas abertas por cima se fecham
     var recolheu = 0
 
+    /// No iOS 26, uma página criada antes da janela do app derruba tudo no primeiro toque.
+    @ObservationIgnored private(set) var temJanela = false
+
+    func chegouJanela() {
+        guard !temJanela else { return }
+        temJanela = true
+        atual.acorda()
+    }
+
     /// Cookies e dados das abas privadas: só na memória, e somem quando a última fecha.
     @ObservationIgnored private var dadosPrivados: WKWebsiteDataStore?
 
@@ -31,7 +40,6 @@ final class Abas {
         atual = primeira
         lista.forEach { $0.dono = self }
         Guarda.limpaFotos(menos: Set(lista.map(\.id)))
-        atual.acorda()
         Bloqueador.shared.mudou = { [weak self] in self?.aplicaEscolhas() }
         aplicaCookies()
         #if DEBUG
