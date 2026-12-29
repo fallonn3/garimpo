@@ -230,6 +230,26 @@ final class TestesTela: XCTestCase {
         XCTAssertLessThan(e.frame.midY, app.frame.height / 2, "o endereço não voltou")
     }
 
+    /// Marca um item da página, aumenta a área, bloqueia e desfaz.
+    func testJBloqueiaItem() {
+        abre("teste.html")
+        menu()
+        toca("Bloquear item da página")
+        XCTAssertTrue(app.staticTexts["Toque no que quer bloquear"].waitForExistence(timeout: 8))
+        let texto = app.webViews.staticTexts["Texto comum"].firstMatch
+        let lugar = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: texto.frame.minX + 20, dy: texto.frame.midY))
+        lugar.tap()
+        XCTAssertTrue(app.staticTexts["Área marcada"].waitForExistence(timeout: 8), "o toque não marcou nada")
+        foto("39-marcou-item")
+        toca("Bloquear")
+        XCTAssertTrue(texto.waitForNonExistence(timeout: 8), "o item não sumiu")
+        foto("40-item-bloqueado")
+        toca("Desfazer")
+        XCTAssertTrue(texto.waitForExistence(timeout: 8), "desfazer não trouxe o item de volta")
+        toca("Sair do bloqueio")
+        XCTAssertTrue(app.buttons["Mais opções"].waitForExistence(timeout: 8))
+    }
+
     private func endereco(_ onde: String) {
         menu()
         toca("Ajustes")

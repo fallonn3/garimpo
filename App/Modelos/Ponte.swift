@@ -22,6 +22,11 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let aba, message.webView === aba.web, let corpo = message.body as? [String: Any] else { return }
+        // Só o nosso script, que o site não alcança, pode dizer o que foi marcado
+        if message.world == .defaultClient {
+            if aba.bloqueando, corpo["evento"] as? String == "alvo" { aba.alvo = Alvo(corpo["alvo"]) }
+            return
+        }
         switch corpo["evento"] as? String {
         case "midia":
             guard let m = Midia(mensagem: corpo) else { return }
@@ -63,6 +68,9 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         aba?.semHTTPS = nil
         aba?.achados = Achados()
         aba?.faixaFechada = false
+        aba?.bloqueando = false
+        aba?.alvo = nil
+        aba?.bloqueadosAgora = []
         aba?.fotos = []
         aba?.recolhida = false
         aba?.temLeitura = false

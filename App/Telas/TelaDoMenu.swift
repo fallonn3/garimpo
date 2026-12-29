@@ -25,6 +25,14 @@ struct TelaDoMenu: View {
                     grupo {
                         if aba.podeAvancar { linha("Avançar", "chevron.right") { aba.avanca() } }
                         linha(aba.mira ? "Desligar a mira" : "Mira: tocar captura", "scope") { aba.alternaMira() }
+                        linha("Bloquear item da página", "eraser") { aba.alternaBloqueio() }
+                        let livre = Preferencias.shared.atual.semCadastro
+                        linha(livre ? "Voltar a mostrar aviso de cadastro" : "Tirar aviso de cadastro", livre ? "person.crop.circle" : "person.crop.circle.badge.xmark") {
+                            Preferencias.shared.atual.semCadastro = !livre
+                            // O que já foi tirado só volta com a página nova
+                            if livre { aba.recarrega() }
+                            aba.aviso = livre ? "Avisos de cadastro voltaram" : "Modo livre ligado: avisos de cadastro somem sozinhos"
+                        }
                         linha("Modo leitura", "doc.plaintext") { Task { await aba.abreLeitura() } }
                         linha(aba.traduzida ? "Ver original" : "Traduzir página", "character.bubble") { aba.traduz() }
                         linha("Encontrar na página", "magnifyingglass") { aba.procura() }

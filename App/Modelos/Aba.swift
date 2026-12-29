@@ -42,6 +42,10 @@ final class Aba: Identifiable {
     var corDoSite: UIColor?
     /// Mira ligada: cada toque captura em vez de clicar
     var mira = false
+    /// Escolhendo na página o que vai sumir
+    var bloqueando = false
+    var alvo: Alvo?
+    var bloqueadosAgora: [String] = []
     /// Barra encolhida enquanto a pessoa desce a página
     var recolhida = false
     @ObservationIgnored private var alturaAnterior = 0.0
@@ -212,6 +216,7 @@ final class Aba: Identifiable {
         // Controlador novo sempre: o de uma janela aberta pelo site é dividido com a página que abriu
         let controle = WKUserContentController()
         controle.add(ponte, name: "garimpo")
+        controle.add(ponte, contentWorld: .defaultClient, name: "garimpo")
         Self.poeScripts(controle)
         Bloqueador.shared.aplica(controle, site: Endereco.siteCurto(url))
         c.userContentController = controle
@@ -247,7 +252,10 @@ final class Aba: Identifiable {
         c.addUserScript(WKUserScript(source: captura, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let fora = (try? JSONEncoder().encode(Preferencias.shared.atual.semNoturno)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
         let noite = "garimpo.noite(\(noturno) && !\(fora).includes(location.hostname.replace(/^www\\./, '')));"
-        c.addUserScript(WKUserScript(source: pagina + "\n" + noite, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
+        let livre = "garimpo.livre(\(Preferencias.shared.atual.semCadastro));"
+        let sumir = (try? JSONEncoder().encode(Preferencias.shared.atual.bloqueados)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let regras = "garimpo.regras((\(sumir))[location.hostname.replace(/^www\\./, '')] || []);"
+        c.addUserScript(WKUserScript(source: pagina + "\n" + noite + livre + regras, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
     }
 
     private static var noturno: Bool {
@@ -274,6 +282,8 @@ final class Aba: Identifiable {
         let p = Preferencias.shared.atual
         web?.pageZoom = p.zoom[site] ?? 1
         Task { _ = try? await chama("garimpo.noite(liga)", ["liga": Self.noturno && !p.semNoturno.contains(site)]) }
+        Task { _ = try? await chama("garimpo.livre(liga)", ["liga": p.semCadastro]) }
+        Task { await mandaRegras() }
     }
 
     /// Roda uma função nossa na página, num mundo que o site não enxerga.

@@ -90,7 +90,7 @@ jobs:
           # Rosto de mentira: o simulador aceita o Face ID sozinho
           xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           (while sleep 2; do xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done) > /dev/null 2>&1 &
-          if [ ${{ matrix.parte }} = x ]; then T="$SO_ESTES"; elif [ ${{ matrix.parte }} = a ]; then T="test1SegurarNoVideoEBaixar test3HLSemTS test4HLSemFMP4 test5HLScomSomSeparado test9LiveNaPagina testBGravaLive testDLiveQueEscondeOLink"; else T="test2SegurarNaFoto test6LeituraNoturnoEJanela test7Cofre test8Inicio testALiveMontada testCMiraEGaleria testEDigitaLinkDaLive testFLinkDaLiveCru testGColaNoBotao testHColaPeloMenu testIEnderecoEmbaixo"; fi
+          if [ ${{ matrix.parte }} = x ]; then T="$SO_ESTES"; elif [ ${{ matrix.parte }} = a ]; then T="test1SegurarNoVideoEBaixar test3HLSemTS test4HLSemFMP4 test5HLScomSomSeparado test9LiveNaPagina testBGravaLive testDLiveQueEscondeOLink"; else T="test2SegurarNaFoto test6LeituraNoturnoEJanela test7Cofre test8Inicio testALiveMontada testCMiraEGaleria testEDigitaLinkDaLive testFLinkDaLiveCru testGColaNoBotao testHColaPeloMenu testIEnderecoEmbaixo testJBloqueiaItem"; fi
           # App travado: anota o que ele estava fazendo naquela hora
           (while sleep 1; do for m in /tmp/garimpo-fotos/abriu-*.marca; do [ -e "$m" ] || continue; sleep 5; sample Garimpo 2 -file "${m%.marca}.txt"; rm "$m"; done; done) > /dev/null 2>&1 &
           SO=(); for t in $T; do SO+=(-only-testing:TestesTela/TestesTela/$t); done

@@ -32,6 +32,18 @@ struct AjustesDoSite: View {
                         Text("Negar").tag(Bool?.some(false))
                     }
                 } footer: { Text("Se o site ficar quebrado, tente desligar o bloqueio de anúncios aqui.") }
+                let sumidos = aba.bloqueadosAqui.count
+                if sumidos > 0 {
+                    Section {
+                        LabeledContent("Itens bloqueados por você", value: "\(sumidos)")
+                        Button("Desbloquear o último") { aba.desfazBloqueio() }
+                        Button("Desbloquear tudo neste site", role: .destructive) {
+                            aba.bloqueadosAgora = []
+                            p.atual.bloqueados[site] = nil
+                            Task { await aba.mandaRegras() }
+                        }
+                    }
+                }
                 Section {
                     Button("Apagar dados deste site", role: .destructive) { confirma = true }
                 } footer: { Text("Cookies, arquivos guardados e histórico do site. Você sai da conta nele.") }

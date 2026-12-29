@@ -55,9 +55,14 @@ struct TelaNavegador: View {
             }
             .animation(.garimpo, value: aba.mira)
 
-            MiniPlayer()
-            if embaixo { Topo(aba: aba) }
-            Barra(aba: aba, folha: $folha)
+            // No lugar das barras, para não tapar o que a pessoa quer marcar
+            if aba.bloqueando {
+                PainelDeBloqueio(aba: aba)
+            } else {
+                MiniPlayer()
+                if embaixo { Topo(aba: aba) }
+                Barra(aba: aba, folha: $folha)
+            }
         }
         .background(fundo(aba).ignoresSafeArea())
         .background { AtalhosDoTeclado(folha: $folha) }

@@ -16,6 +16,8 @@ struct Escolhas: Codable, Equatable {
     var avisaSemHTTPS = true
     var semCookies = false
     var guardaHistorico = true
+    /// Tira a janela de "crie sua conta" que cobre a página
+    var semCadastro = false
     var noturno = Noturno.desligado
     /// Barra de endereço embaixo, junto dos botões
     var enderecoEmbaixo = false
@@ -26,6 +28,8 @@ struct Escolhas: Codable, Equatable {
     var janelasLiberadas: Set<String> = []
     var semNoturno: Set<String> = []
     var zoom: [String: Double] = [:]
+    /// O que a pessoa mandou sumir em cada site
+    var bloqueados: [String: [String]] = [:]
     /// Câmera e microfone por site: true deixa, false nega
     var captura: [String: Bool] = [:]
 }

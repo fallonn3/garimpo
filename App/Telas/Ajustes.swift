@@ -29,6 +29,7 @@ struct Ajustes: View {
                         Toggle("Anúncios e rastreadores", isOn: $p.atual.bloqueiaAnuncios)
                         Toggle("Janelas que abrem sozinhas", isOn: $p.atual.bloqueiaJanelas)
                         Toggle("Desvios para outros sites", isOn: $p.atual.bloqueiaDesvios)
+                        Toggle("Avisos de \u{201C}crie sua conta\u{201D}", isOn: $p.atual.semCadastro)
                         Button { Task { await b.atualiza() } } label: {
                             LabeledContent("Atualizar listas") { if b.atualizando { ProgressView() } }
                         }
