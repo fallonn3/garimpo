@@ -4,5 +4,6 @@ build/
 .build/
 Payload/
 *.ipa
+entrega/
 .DS_Store
 node_modules/
