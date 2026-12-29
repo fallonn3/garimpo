@@ -74,7 +74,10 @@
     notas.forEach((n, e) => { if (n > nota * 1.2) { nota = n; melhor = e; } });
     if (!melhor || melhor.innerText.trim().length < 250) return null;
     const h1 = document.querySelector('h1');
-    return { titulo: (h1 && h1.innerText.trim()) || document.title, html: limpo(melhor), idioma: document.documentElement.lang || '' };
+    const titulo = (h1 && h1.innerText.trim()) || document.title;
+    // O título já vai em cima: tira o repetido de dentro do texto
+    const html = limpo(melhor).replace(/<h1>([\s\S]*?)<\/h1>/, (tudo, t) => (t.replace(/<[^>]*>/g, '').trim() === esc(titulo) ? '' : tudo));
+    return { titulo, html, idioma: document.documentElement.lang || '' };
   };
   g.temLeitura = () => [...document.querySelectorAll('p')].filter((p) => p.innerText.length > 120).length >= 3;
 

@@ -16,7 +16,7 @@ const longo = 'Um parágrafo de notícia com bastante texto para contar como lei
       await p.setContent(`<nav><p>${longo}</p></nav><article><h1>Título</h1><div><p>${longo}<b>forte</b><script>1</script></p><p onclick="x()">${longo} 1 < 2</p><p>${longo}</p><div class="social share">Compartilhe</div><a href="javascript:x()">mau</a><a href="https://a.com/">bom</a></div></article>`);
       await p.evaluate(script);
       const r = await p.evaluate('garimpo.leitura()');
-      assert.equal(r.titulo, 'Título'); assert.match(r.html, /<b>forte<\/b>/); assert.match(r.html, /1 &lt; 2/); assert.match(r.html, /href="https:\/\/a.com\/"/);
+      assert.equal(r.titulo, 'Título'); assert.doesNotMatch(r.html, /h1/); assert.match(r.html, /<b>forte<\/b>/); assert.match(r.html, /1 &lt; 2/); assert.match(r.html, /href="https:\/\/a.com\/"/);
       assert.doesNotMatch(r.html, /script|onclick|javascript|Compartilhe/);
       assert.equal(await p.evaluate('garimpo.temLeitura()'), true);
       await p.setContent('<p>curto</p>'); assert.equal(await p.evaluate('garimpo.leitura()'), null);

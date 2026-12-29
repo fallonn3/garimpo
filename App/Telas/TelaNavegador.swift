@@ -5,7 +5,7 @@ import WebKit
 struct TelaNavegador: View {
     /// Folhas que abrem por cima da página. Uma de cada vez.
     enum Folha: String, Identifiable {
-        case midias, ajustes, downloads, caderno, site, qr
+        case menu, midias, ajustes, downloads, caderno, site, qr
         var id: String { rawValue }
     }
 
@@ -38,6 +38,7 @@ struct TelaNavegador: View {
         .animation(.garimpo, value: Tocador.shared.naTela)
         .sheet(item: $folha) { f in
             switch f {
+            case .menu: TelaDoMenu(aba: aba, folha: $folha).presentationDetents([.fraction(0.85), .large]).presentationDragIndicator(.visible)
             case .midias: TelaDeMidias(aba: aba).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
             case .ajustes: Ajustes()
             case .downloads: Biblioteca(aba: aba)
@@ -120,7 +121,7 @@ private struct AtalhosDoTeclado: View {
     }
 
     private func tecla(_ nome: String, _ k: KeyEquivalent, _ m: EventModifiers = .command, _ faz: @escaping () -> Void) -> some View {
-        Button(nome, action: faz).keyboardShortcut(k, modifiers: m).opacity(0).accessibilityHidden(true)
+        Button("Teclado: " + nome, action: faz).keyboardShortcut(k, modifiers: m).opacity(0).accessibilityHidden(true)
     }
 }
 

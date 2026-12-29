@@ -119,7 +119,7 @@ final class TestesTela: XCTestCase {
         sleep(1)
         foto("13-noturno")
         menu()
-        toca("Favoritos e histórico")
+        toca("Favoritos")
         XCTAssertTrue(linha("Notícia de teste").waitForExistence(timeout: 5), "não favoritou")
         toca("Histórico")
         XCTAssertTrue(linha("Notícia de teste").waitForExistence(timeout: 5), "não entrou no histórico")
@@ -149,11 +149,10 @@ final class TestesTela: XCTestCase {
     }
 
     func test8Inicio() {
-        // Endereço sem página: começa na tela inicial
         app.launch()
         sleep(3)
         menu()
-        toca("Nova aba privada")
+        toca("Aba privada")
         sleep(1)
         foto("18-privada")
         menu()

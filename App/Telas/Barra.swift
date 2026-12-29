@@ -154,45 +154,14 @@ struct Barra: View {
     }
 
     private var menu: some View {
-        Menu {
-            Button("Nova aba", systemImage: "plus.square") { abas.nova(privada: false) }
-            Button("Nova aba privada", systemImage: "eye.slash") { abas.nova(privada: true) }
-            if let url = aba.url {
-                Section {
-                    Button(Caderno.shared.ehFavorito(url) ? "Tirar dos favoritos" : "Favoritar", systemImage: Caderno.shared.ehFavorito(url) ? "star.slash" : "star") {
-                        Caderno.shared.alterna(url, nome: aba.nome)
-                    }
-                    ShareLink(item: url) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
-                    Button("Copiar link", systemImage: "doc.on.doc") {
-                        UIPasteboard.general.url = url
-                        aba.aviso = "Link copiado"
-                    }
-                }
-                Section {
-                    Button("Modo leitura", systemImage: "doc.plaintext") { Task { await aba.abreLeitura() } }
-                    Button(aba.traduzida ? "Ver original" : "Traduzir página", systemImage: "character.bubble") { aba.traduz() }
-                    Button("Encontrar na página", systemImage: "magnifyingglass") { aba.procura() }
-                    Menu("Mais da página", systemImage: "wrench.and.screwdriver") {
-                        Button(aba.computador ? "Versão de celular" : "Versão de computador", systemImage: "desktopcomputer") { aba.alternaComputador() }
-                        Button("Salvar em PDF", systemImage: "doc.richtext") { Task { await aba.salvaPDF() } }
-                        Button("Imprimir", systemImage: "printer") { aba.imprime() }
-                        Button("Página inicial", systemImage: "house") { aba.vaiParaInicio() }
-                    }
-                    Button("Ajustes deste site", systemImage: "slider.horizontal.3") { folha = .site }
-                }
-            }
-            Section {
-                Button("Favoritos e histórico", systemImage: "clock.arrow.circlepath") { folha = .caderno }
-                Button("Ler QR code", systemImage: "qrcode.viewfinder") { folha = .qr }
-                Button("Ajustes", systemImage: "gearshape") { folha = .ajustes }
-            }
-        } label: {
+        Button { folha = .menu } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 21))
                 .foregroundStyle(Cores.texto)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(BotaoVivo())
         .accessibilityLabel("Mais opções")
     }
 
