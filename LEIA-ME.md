@@ -12,7 +12,9 @@ Navegador de iPhone para uso próprio, com foco em downloads e mídia. Swift, Sw
 | `ferramentas/` | Desenho do ícone |
 
 ## Gerar o app
-Actions, **App de iPhone**, Run workflow. Só roda na mão, porque gasta minutos de Mac. O `Garimpo.ipa` sai nos artefatos e entra no iPhone pelo Sideloadly.
+No [Codemagic](https://codemagic.io): abrir o Garimpo, **Start new build**, branch `main`, fluxo **Garimpo para iPhone**. São 250 minutos de Mac grátis por mês. O `Garimpo.ipa` sai nos artefatos e entra no iPhone pelo Sideloadly. Se falhar, o `build.log` tem os erros.
+
+Reserva: Actions, **App de iPhone**, Run workflow, que gasta a cota do GitHub. Nenhum dos dois roda sozinho.
 
 ## O que testar na etapa 1
 1. Abrir sites e buscar pela barra (endereço, palavra, "c++").

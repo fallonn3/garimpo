@@ -1,0 +1,17 @@
+# Gera o Garimpo.ipa no Codemagic. Sem "triggering" de propósito: só roda quando você manda.
+workflows:
+  garimpo:
+    name: Garimpo para iPhone
+    instance_type: mac_mini_m2 # a única máquina com minutos grátis
+    max_build_duration: 20 # trava: um build enroscado não come a cota do mês
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Testar as regras
+        script: swift test --package-path Nucleo
+        ignore_failure: true # segue para mostrar também os erros do app no mesmo build
+      - name: Montar o app
+        script: bash ferramentas/montar.sh "$PROJECT_BUILD_NUMBER"
+    artifacts:
+      - Garimpo.ipa
+      - build.log
