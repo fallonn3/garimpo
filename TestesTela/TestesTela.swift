@@ -166,6 +166,8 @@ final class TestesTela: XCTestCase {
         sleep(1)
         foto("32-menu-rapido")
         toca("Copiar link real")
+        usleep(1_500_000)
+        foto("32-depois-de-copiar")
         XCTAssertTrue(linha("Link da transmissão copiado").waitForExistence(timeout: 12), "o link copiado não abre fora do site")
     }
 
@@ -208,6 +210,36 @@ final class TestesTela: XCTestCase {
         foto("35-colou-pelo-menu")
         campo.typeText("\n")
         confereQueAbriu("H")
+    }
+
+    /// Endereço embaixo: a página, a busca e a volta para cima.
+    func testIEnderecoEmbaixo() {
+        abre("live.html")
+        XCTAssertTrue(app.staticTexts["Ao vivo nesta página"].waitForExistence(timeout: 40))
+        endereco("Embaixo")
+        let e = app.buttons["Recarregar"].firstMatch
+        XCTAssertGreaterThan(e.frame.midY, app.frame.height / 2, "o endereço não desceu")
+        foto("37-endereco-embaixo")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '127.0.0.1'")).firstMatch.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8))
+        sleep(2)
+        foto("38-busca-embaixo")
+        toca("Cancelar")
+        XCTAssertTrue(app.buttons["Cancelar"].waitForNonExistence(timeout: 8), "a busca não fechou")
+        endereco("Em cima")
+        XCTAssertLessThan(e.frame.midY, app.frame.height / 2, "o endereço não voltou")
+    }
+
+    private func endereco(_ onde: String) {
+        menu()
+        toca("Ajustes")
+        let linha = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Barra de endereço'")).firstMatch
+        XCTAssertTrue(linha.waitForExistence(timeout: 8), "sem a opção nos Ajustes")
+        linha.tap()
+        toca(onde)
+        sleep(1)
+        toca("Pronto")
+        sleep(1)
     }
 
     private var linkComprido: String { "http://127.0.0.1:8123/vivo/mestre?token=" + String(repeating: "aB3_x-", count: 60) }

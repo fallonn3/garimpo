@@ -17,6 +17,8 @@ struct Escolhas: Codable, Equatable {
     var semCookies = false
     var guardaHistorico = true
     var noturno = Noturno.desligado
+    /// Barra de endereço embaixo, junto dos botões
+    var enderecoEmbaixo = false
     var travaApp = false
     var travaPrivadas = false
     /// Sites onde a pessoa mudou o padrão

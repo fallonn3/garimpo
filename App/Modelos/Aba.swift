@@ -423,13 +423,14 @@ final class Aba: Identifiable {
             if m.cifrada { partes.append("AES-128") }
             if m.protegida { partes.append("DRM") }
             if m.buscada { partes.append("pedaço?") }
+            if m.espera { partes.append("clipe de espera") }
             if m.suposta { partes.append("só escrito na página") }
             if !m.filhas.isEmpty { partes.append("\(m.filhas.count) qualidades") }
             linhas.append("- " + partes.joined(separator: " | "))
         }
         if achados.midias.isEmpty { linhas.append("- nenhum link achado") }
         if achados.montadoPelaPagina { linhas.append("- vídeo montado pela página (blob)") }
-        if achados.direta { linhas.append("- transmissão direta (WebRTC)") }
+        if achados.direta { linhas.append("- transmissão direta (WebRTC ou WebSocket)") }
         linhas.append("- iOS \(UIDevice.current.systemVersion), bloqueio \(Preferencias.shared.atual.bloqueiaAnuncios && !Preferencias.shared.atual.semBloqueio.contains(site) ? "ligado" : "desligado")")
         if achados.temProtecao { linhas.append("- a página usa DRM") }
         return linhas.joined(separator: "\n")

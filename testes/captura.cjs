@@ -24,6 +24,9 @@ const paginas = {
   '/live': `<style>*{margin:0}</style><div style="height:200px"><video style="width:300px;height:200px;pointer-events:none"></video></div><script>onload=async()=>{
     await(await fetch('/leva?x=1')).arrayBuffer();await(await fetch('/vivo.m3u8')).text();await(await fetch('/canais.m3u')).text();await fetch('/pedaco9.mp4');
     document.querySelector('video').src=URL.createObjectURL(new Blob(['x']));window.fim=1}</script>`,
+  '/espera': `<video src="/js/preloader.mp4"></video><video src="/a/loading_2.mp4"></video><video src="/downloader.mp4"></video><video src="/blackbird.mp4"></video><script>window.fim=1</script>`,
+  '/soquete': `<video></video><script>const w=new WebSocket('ws://127.0.0.1:1/');window.certo=w instanceof WebSocket&&WebSocket.OPEN===1;w.onerror=()=>{};
+    for(let i=0;i<6;i++)w.dispatchEvent(new MessageEvent('message',{data:new ArrayBuffer(100000)}));window.fim=1</script>`,
   '/parte': `<script>onload=async()=>{for(const p of ['362&_HLS_part=2','363&_HLS_part=0'])await(await fetch('/vivo.m3u8?a=x%2By&b=1+2&_HLS_msn='+p)).text();window.fim=1}</script>`,
   '/worker': `<script>onload=()=>{const u=URL.createObjectURL(new Blob(["fetch('"+location.origin+"/vivo.m3u8').then(r=>r.text()).then(t=>postMessage(t.length))"]));const w=new Worker(u);URL.revokeObjectURL(u);
     w.onmessage=(e)=>{window.n=e.data;window.w=w instanceof Worker;window.fim=1}}</script>`,
@@ -222,6 +225,17 @@ function servidor(outro) {
       await pg.waitForTimeout(500);
       const f = brutas.filter((x) => x.evento === 'fotos').flatMap((x) => x.fotos).map((x) => new URL(x.urls[0]).pathname);
       for (const n of ['/fora.jpg', '/capa.jpg', '/g.jpg', '/fundo.png']) assert.ok(f.includes(n), n + ' em ' + f);
+    },
+    async 'vídeo de carregando é marcado'() {
+      const { m } = await abre('/espera');
+      assert.equal(m['/js/preloader.mp4'].espera, true);
+      assert.equal(m['/a/loading_2.mp4'].espera, true);
+      assert.ok(!m['/downloader.mp4'].espera && !m['/blackbird.mp4'].espera);
+    },
+    async 'live por WebSocket é avisada'() {
+      const { pg, sinais } = await abre('/soquete');
+      assert.equal(await pg.evaluate('certo'), true);
+      assert.ok(sinais.includes('direta'));
     },
     async 'quadro de outro site'() {
       const { m } = await abre('/fora');

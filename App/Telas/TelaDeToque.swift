@@ -29,7 +29,7 @@ struct TelaDeToque: View {
                 }
                 if toque.temVideo && midias.isEmpty {
                     Section("Vídeo") {
-                        Text(aba.achados.direta ? "Esta live vai direto do servidor para a página (WebRTC) e não tem link."
+                        Text(aba.achados.direta ? "Esta live chega direto na página, por uma conexão contínua, e não tem um link que dê para copiar."
                              : aba.achados.temProtecao
                              ? "Este vídeo é protegido (DRM). O Garimpo não baixa."
                              : "O site ainda não mostrou o link deste vídeo. Dê play, espere alguns segundos e segure de novo.")

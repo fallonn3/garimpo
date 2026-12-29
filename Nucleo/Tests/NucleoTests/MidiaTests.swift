@@ -73,6 +73,24 @@ final class MidiaTests: XCTestCase {
         XCTAssertFalse(ListaHLS.fachada("#EXTM3U\n#EXTINF:2,\n#EXT-X-BYTERANGE:9@0\nt.mp4\n#EXTINF:2,\n#EXT-X-BYTERANGE:9@9\nt.mp4\n#EXT-X-ENDLIST", base: u, aoVivo: false))
     }
 
+    func testVideoDeCarregandoNaoEhOLink() throws {
+        let espera = URL(string: "https://a.com/preloader.mp4"), vivo = URL(string: "https://a.com/vivo.m3u8")
+        var a = Achados()
+        a.junta(try XCTUnwrap(midia("https://a.com/preloader.mp4", "video", ["espera": true])))
+        XCTAssertTrue(a.principais.isEmpty)
+        XCTAssertEqual(a.resto.count, 1)
+        XCTAssertTrue(a.para(video: espera, lista: nil).isEmpty)
+        // A transmissão apareceu, mesmo que em outro quadro da página
+        a.junta(try XCTUnwrap(midia("https://a.com/vivo.m3u8", "hls", ["aoVivo": true])))
+        XCTAssertEqual(a.para(video: espera, lista: nil).map(\.url), [vivo])
+        // Transmissão sem link: não oferece outro vídeo no lugar
+        var d = Achados()
+        d.direta = true
+        d.junta(try XCTUnwrap(midia("https://a.com/propaganda.mp4", "video", ["duracao": 60.0])))
+        XCTAssertTrue(d.para(video: nil, lista: nil).isEmpty)
+        XCTAssertEqual(d.para(video: URL(string: "https://a.com/propaganda.mp4"), lista: nil).count, 1)
+    }
+
     func testToqueNaLive() throws {
         var a = Achados()
         a.junta(try XCTUnwrap(midia("https://a.com/preto.mp4", "video", ["duracao": 3.0])))

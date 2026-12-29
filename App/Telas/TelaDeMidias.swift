@@ -46,7 +46,7 @@ struct TelaDeMidias: View {
                         nota("lock.fill", "Mídia protegida", "Esta página usa DRM. O Garimpo não baixa esse vídeo.")
                     }
                     if aba.achados.direta && principais.isEmpty {
-                        nota("dot.radiowaves.left.and.right", "Transmissão direta", "Esta live vai do servidor direto para a página (WebRTC) e não tem um link que dê para copiar.")
+                        nota("dot.radiowaves.left.and.right", "Transmissão direta", "Esta live chega direto na página, por uma conexão contínua, e não tem um link que dê para copiar.")
                     } else if aba.achados.montadoPelaPagina && principais.isEmpty {
                         nota("puzzlepiece.fill", "Vídeo montado pela página", "O site junta os pedaços por conta própria e não mostrou o link original. Dê play e espere alguns segundos: às vezes ele aparece.")
                     }

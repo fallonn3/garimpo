@@ -1,12 +1,13 @@
 import Nucleo
 import SwiftUI
 
-/// Em cima: endereço e, logo abaixo, o vídeo que a página está tocando.
+/// Endereço e, colado nele, o vídeo que a página está tocando. Fica em cima ou embaixo, como a pessoa escolher.
 struct Topo: View {
     @Environment(Abas.self) private var abas
     let aba: Aba
 
     private var cor: Color { Cores.destaque(aba.privada) }
+    private var embaixo: Bool { Preferencias.shared.atual.enderecoEmbaixo }
 
     var body: some View {
         if aba.recolhida { fina } else { inteira }
@@ -32,14 +33,15 @@ struct Topo: View {
 
     private var inteira: some View {
         VStack(spacing: 0) {
+            if embaixo { FaixaDoVideo(aba: aba) }
             endereco
-            FaixaDoVideo(aba: aba)
+            if !embaixo { FaixaDoVideo(aba: aba) }
         }
         .overlay(alignment: .bottom) { progresso }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .vidro(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .padding(.horizontal, 12)
-        .padding(.top, 2).padding(.bottom, 8)
+        .padding(.top, embaixo ? 8 : 2).padding(.bottom, embaixo ? 0 : 8)
         .animation(.garimpo, value: aba.faixaFechada)
         .animation(.garimpo, value: aba.achados)
     }
@@ -84,10 +86,10 @@ struct Topo: View {
             }
         }
         .padding(.leading, aba.url == nil ? 0 : 44) // mantém o nome do site no meio
-        // Deslizar de lado troca de aba; para baixo abre a grade
+        // Deslizar de lado troca de aba; para o meio da tela abre a grade
         .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { g in
             let (x, y) = (g.translation.width, g.translation.height)
-            if abs(x) > abs(y), abs(x) > 50 { withAnimation(.garimpo) { abas.vizinha(x < 0 ? 1 : -1) } } else if y > 30 { abas.abreGrade() }
+            if abs(x) > abs(y), abs(x) > 50 { withAnimation(.garimpo) { abas.vizinha(x < 0 ? 1 : -1) } } else if embaixo ? y < -30 : y > 30 { abas.abreGrade() }
         })
     }
 
@@ -141,6 +143,7 @@ struct Barra: View {
                 if quantas > 0 {
                     Text("\(quantas)")
                         .font(.subheadline.bold().monospacedDigit())
+                        .fixedSize()
                         .contentTransition(.numericText())
                 }
             }

@@ -38,6 +38,8 @@ public struct Midia: Identifiable, Equatable, Sendable {
     public var buscada: Bool
     /// Achada escrita na página, sem ninguém ter tocado
     public var suposta: Bool
+    /// Clipe de "carregando" que o site toca enquanto o vídeo de verdade não chega
+    public var espera: Bool
 
     public var id: String { url.absoluteString }
 
@@ -62,6 +64,7 @@ public struct Midia: Identifiable, Equatable, Sendable {
         filhas = (m["filhas"] as? [String] ?? []).prefix(60).filter { $0.count <= 8192 }
         buscada = m["buscada"] as? Bool ?? false
         suposta = m["suposta"] as? Bool ?? false
+        espera = m["espera"] as? Bool ?? false
     }
 
     private static func ehWeb(_ url: URL) -> Bool {
@@ -191,7 +194,7 @@ public struct Achados: Equatable, Sendable {
     /// O que vale mostrar primeiro. O resto são clipes curtos, pedaços e links não confirmados.
     public var principais: [Midia] {
         let bons = midias.filter { $0.peso < 4 || $0.protegida }
-        return bons.contains { !$0.protegida } ? bons : midias
+        return bons.contains { !$0.protegida } ? bons : midias.filter { !$0.espera }
     }
 
     public var resto: [Midia] {
@@ -207,12 +210,16 @@ public struct Achados: Equatable, Sendable {
 
     /// Para o toque num vídeo. `lista` é a última transmissão que aquela parte da página pediu.
     public func para(video: URL?, lista: URL?) -> [Midia] {
-        let v = acha(video), l = acha(lista)
+        let l = acha(lista)
+        var v = acha(video)
+        // "Carregando" nunca é o que a pessoa quer; clipe curto numa página de transmissão direta, também não
+        if let c = v, c.espera || direta && c.peso == 4 { v = nil }
         // Clipe curto junto de uma transmissão costuma ser só um tapa-buraco do site
         if let v, v.tipo == .hls || l == nil || v.peso < 4 && !(l?.aoVivo ?? false) { return [v] }
         if let l, !l.protegida { return [l] + (v.map { [$0] } ?? []) }
         if let v { return [v] }
-        return Array(principais.filter { !$0.protegida }.prefix(4))
+        // Transmissão direta: o link de outro vídeo da página enganaria
+        return direta ? [] : Array(principais.filter { !$0.protegida }.prefix(4))
     }
 }
 
@@ -220,6 +227,7 @@ extension Midia {
     /// Menor aparece primeiro.
     var peso: Int {
         if protegida { return 9 }
+        if espera { return 7 }
         if suposta { return 5 }
         if buscada { return 6 }
         switch tipo {

@@ -56,6 +56,11 @@
     return /(^|[\/_.-])(init|seg(ment)?|chunk|frag(ment)?)([-_\d][^\/]*)?\.(mp4|m4v|m4a|aac|webm)$/i.test(url.pathname);
   }
 
+  // Vídeo que o site toca só enquanto o de verdade não chega ("carregando", tela preta…)
+  function ehEspera(url) {
+    return /(^|[_.-])(pre-?load(er|ing)?|load(er|ing)|placeholder|spinner|blank|empty|dummy|silence|silent)([_.-]?\d*)\.(mp4|m4v|mov|webm|mp3|m4a|wav)$/i.test(url.pathname.split('/').pop());
+  }
+
   function titulo() {
     const m = navigator.mediaSession && navigator.mediaSession.metadata;
     return (m && m.title) || document.title || '';
@@ -77,6 +82,7 @@
     if (extra && extra.buscada && !antes) m.buscada = true; else if (extra && extra.tocando) delete m.buscada;
     for (const c of ['largura', 'altura', 'duracao']) if (extra && extra[c] > 0 && isFinite(extra[c])) m[c] = extra[c];
     if (extra && extra.suposta && !antes) m.suposta = true; else if (extra && !extra.suposta) delete m.suposta;
+    if (ehEspera(url)) m.espera = true;
     for (const c of ['principal', 'protegida', 'cifrada', 'aoVivo']) if (extra && extra[c]) m[c] = true;
     if (antes && JSON.stringify(antes) === JSON.stringify(m)) return;
     vistos.set(url.href, m);
@@ -252,6 +258,25 @@
     });
   }
   vigiaRede(window, leLista);
+
+  // Live que chega por uma conexão contínua (WebSocket), aos pedaços: não existe um link para copiar.
+  // Só vale se passar muita coisa e a página tiver um vídeo.
+  try {
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct(F, a, novo) {
+        const s = Reflect.construct(F, a, novo === window.WebSocket ? F : novo);
+        let soma = 0;
+        const conta = (e) => {
+          soma += (e.data && (e.data.byteLength || e.data.size)) || 0;
+          if (soma < 500000) return;
+          s.removeEventListener('message', conta);
+          if (document.querySelector('video')) sinaliza('direta');
+        };
+        s.addEventListener('message', conta);
+        return s;
+      },
+    });
+  } catch (e) {}
 
   // Alguns players buscam a lista num worker, que não enxerga este script.
   // Quando o worker nasce de um texto da própria página, o vigia entra junto.

@@ -21,6 +21,7 @@ struct Ajustes: View {
             Form {
                 Group {
                     Section("Navegação") {
+                        Picker("Barra de endereço", selection: $p.atual.enderecoEmbaixo) { Text("Em cima").tag(false); Text("Embaixo").tag(true) }
                         Picker("Buscador", selection: $p.atual.buscador) { ForEach(Buscador.allCases) { Text($0.nome).tag($0.rawValue) } }
                         Picker("Modo noturno nos sites", selection: $p.atual.noturno) { ForEach(Escolhas.Noturno.allCases) { Text($0.nome).tag($0) } }
                     }

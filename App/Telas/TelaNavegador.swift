@@ -13,6 +13,8 @@ struct TelaNavegador: View {
     @State private var folha: Folha?
     @Environment(\.colorScheme) private var tema
 
+    private var embaixo: Bool { Preferencias.shared.atual.enderecoEmbaixo }
+
     /// Em volta da página vai a cor do site, se o relógio do iPhone continuar legível em cima dela.
     private func fundo(_ aba: Aba) -> Color {
         guard aba.url != nil, let c = aba.corDoSite, c.escura == (tema == .dark) else { return Cores.fundo }
@@ -22,7 +24,7 @@ struct TelaNavegador: View {
     var body: some View {
         @Bindable var aba = abas.atual
         VStack(spacing: 0) {
-            Topo(aba: aba)
+            if !embaixo { Topo(aba: aba) }
             ZStack {
                 if aba.url == nil {
                     Inicio()
@@ -54,6 +56,7 @@ struct TelaNavegador: View {
             .animation(.garimpo, value: aba.mira)
 
             MiniPlayer()
+            if embaixo { Topo(aba: aba) }
             Barra(aba: aba, folha: $folha)
         }
         .background(fundo(aba).ignoresSafeArea())

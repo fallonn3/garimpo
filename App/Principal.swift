@@ -52,7 +52,7 @@ struct Raiz: View {
             }
             if abas.buscando {
                 TelaDeBusca()
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
                     .zIndex(2)
             }
             if Tranca.shared.travaPrivadas && abas.atual.privada && !abas.mostraGrade {
