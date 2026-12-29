@@ -34,6 +34,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
             aba.toque = t
         case "blob":
             aba.achados.montadoPelaPagina = true
+        case "direta":
+            aba.achados.direta = true
         case "drm":
             aba.achados.temProtecao = true
         default:

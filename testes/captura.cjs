@@ -11,6 +11,8 @@ const arquivos = {
   '/vivo.m3u8': [HLS, '#EXTM3U\n#EXTINF:4,\na.ts\n'],
   '/semnome': [HLS, '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nx\n'],
   '/drm.mpd': ['application/dash+xml', '<?xml version="1.0"?><MPD type="static"><ContentProtection/></MPD>'],
+  '/vivo-mestre': ['text/plain', '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="som/x"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nvivo.m3u8\n'],
+  '/canais.m3u': ['text/plain', '#EXTM3U\n#EXTINF:-1,Canal\nhttp://a/b\n'],
   '/dados.json': ['application/json', '{"ok":1}'],
 };
 const paginas = {
@@ -19,6 +21,12 @@ const paginas = {
   '/xhr': `<script>onload=()=>{const x=new XMLHttpRequest();x.open('GET','/vivo.m3u8');x.responseType='arraybuffer';x.onload=()=>{window.n=x.response.byteLength;window.fim=1};x.send()}</script>`,
   '/tarde': `<script>setTimeout(()=>{const v=document.createElement('video');document.body.append(v);v.src='/tarde.mp4';new Audio('/som.mp3').play().catch(()=>{});window.fim=1},100)</script><body>`,
   '/blob': `<video></video><script>onload=()=>{document.querySelector('video').src=URL.createObjectURL(new Blob(['x'],{type:'video/mp4'}));window.fim=1}</script>`,
+  '/live': `<style>*{margin:0}</style><div style="height:200px"><video style="width:300px;height:200px;pointer-events:none"></video></div><script>onload=async()=>{
+    await(await fetch('/leva?x=1')).arrayBuffer();await(await fetch('/vivo.m3u8')).text();await(await fetch('/canais.m3u')).text();await fetch('/pedaco9.mp4');
+    document.querySelector('video').src=URL.createObjectURL(new Blob(['x']));window.fim=1}</script>`,
+  '/worker': `<script>onload=()=>{const u=URL.createObjectURL(new Blob(["fetch('"+location.origin+"/vivo.m3u8').then(r=>r.text()).then(t=>postMessage(t.length))"]));const w=new Worker(u);URL.revokeObjectURL(u);
+    w.onmessage=(e)=>{window.n=e.data;window.w=w instanceof Worker;window.fim=1}}</script>`,
+  '/codigo': `<script>window.cfg={"hls":"https:\\/\\/a.com\\/x\\/ao-vivo.m3u8?t=1\\u0026b=2"};window.fim=1</script>`,
   '/pedacos': `<script>onload=async()=>{for(const u of ['/seg-1.mp4','/init.mp4','/video/chunk_22.m4a','/segredo.mp4'])await fetch(u).catch(()=>{});window.fim=1}</script>`,
   '/toque': `<style>*{margin:0}.c{position:relative;height:100px;width:300px}.c>*{position:absolute;inset:0;width:300px;height:100px}</style>
     <div class=c><video src="/v.mp4" poster="/capa.jpg"></video><div onclick="window.abriu=1"></div></div>
@@ -31,6 +39,7 @@ function servidor(outro) {
   return http.createServer((q, r) => {
     const p = q.url.split('?')[0];
     if (paginas[p]) { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end('<!doctype html>' + paginas[p].replace('OUTRO', outro())); }
+    if (p === '/leva') { r.statusCode = 302; r.setHeader('location', '/vivo-mestre'); return r.end(); }
     if (arquivos[p]) { r.setHeader('content-type', arquivos[p][0]); return r.end(arquivos[p][1]); }
     r.statusCode = /\.(mp4|webm|m4a|mp3)$/.test(p) ? 200 : 404; r.end('x');
   });
@@ -83,6 +92,35 @@ function servidor(outro) {
       const { pg, m } = await abre('/xhr');
       assert.equal(m['/vivo.m3u8'].aoVivo, true);
       assert.ok((await pg.evaluate('n')) > 0);
+    },
+    async 'live montada pela página: acha o mestre e liga o vídeo a ele'() {
+      const { pg, m, brutas, sinais, erros } = await abre('/live');
+      const mestre = m['/leva?x=1'];
+      assert.ok(mestre && mestre.principal, 'o link é o que o player pediu');
+      assert.deepEqual(mestre.filhas.map((u) => new URL(u).pathname).sort(), ['/som/x', '/vivo.m3u8']);
+      assert.equal(m['/vivo.m3u8'].aoVivo, true);
+      assert.ok(!m['/canais.m3u'] || !m['/canais.m3u'].aoVivo);
+      assert.equal(m['/pedaco9.mp4'].buscada, true);
+      assert.ok(sinais.includes('blob'));
+      await pg.evaluate(async () => { const e = new Event('touchstart', { bubbles: true }); e.touches = [{ clientX: 50, clientY: 50 }]; document.body.dispatchEvent(e); await new Promise((f) => setTimeout(f, 500)); });
+      const t = brutas.find((x) => x.evento === 'toque');
+      assert.equal(t.temVideo, true); assert.equal(t.montado, true); assert.ok(t.lista.endsWith('.m3u8') || t.lista.endsWith('.m3u'), t.lista);
+      assert.deepEqual(erros, []);
+    },
+    async 'lista buscada por um worker'() {
+      const { pg, m, erros } = await abre('/worker');
+      assert.equal(m['/vivo.m3u8'] && m['/vivo.m3u8'].aoVivo, true);
+      assert.ok((await pg.evaluate('n')) > 0); assert.equal(await pg.evaluate('w'), true);
+      assert.deepEqual(erros, []);
+    },
+    async 'endereço escrito no código'() {
+      const { m } = await abre('/codigo');
+      assert.equal(m['/x/ao-vivo.m3u8?t=1&b=2'].suposta, true);
+    },
+    async 'as funções do site continuam com a mesma cara'() {
+      const { pg } = await abre('/tarde');
+      assert.ok(await pg.evaluate("[fetch, Worker, XMLHttpRequest.prototype.open, HTMLMediaElement.prototype.play, Response.prototype.text].every(f => /native code/.test(Function.prototype.toString.call(f)))"));
+      assert.equal(await pg.evaluate('fetch.name + fetch.length'), 'fetch1');
     },
     async 'vídeo criado depois e áudio fora da página'() {
       const { m } = await abre('/tarde');

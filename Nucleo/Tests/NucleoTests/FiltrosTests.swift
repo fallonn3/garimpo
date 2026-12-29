@@ -26,23 +26,25 @@ final class FiltrosTests: XCTestCase {
         ||z.com^$domain=~b.com,~image
         ||w.com^$redirect=noop
         @@||ads.com/ok.js$script
+        /hit$ping
         ##.anuncio
         a.com,b.com##.topo
         b.com#@#.topo
         ##div:has-text(oi)
         a.com##+js(x)
         """)
-        XCTAssertEqual(b.count, 4)
+        XCTAssertEqual(b.count, 5)
         XCTAssertEqual(b[0].trigger.carga, ["third-party"])
         XCTAssertEqual(b[0].trigger.tipos, ["script"])
         XCTAssertEqual(b[1].trigger.menosEm, ["*b.com"])
         XCTAssertFalse(b[1].trigger.tipos!.contains("image") || b[1].trigger.tipos!.contains("document"))
-        XCTAssertEqual(b[2].action.selector, ".anuncio")
-        XCTAssertEqual(b[3].trigger.soEm, ["*a.com"])
+        XCTAssertEqual(b[2].trigger.tipos, ["ping"], "não pode barrar as chamadas comuns do site")
+        XCTAssertEqual(b[3].action.selector, ".anuncio")
+        XCTAssertEqual(b[4].trigger.soEm, ["*a.com"])
         XCTAssertEqual(l.count, 1)
         let json = String(decoding: try JSONEncoder().encode(b[0]), as: UTF8.self)
         XCTAssertTrue(json.contains("\"url-filter\"") && json.contains("\"load-type\""))
-        XCTAssertEqual(Filtros.blocos(b, libera: l, tamanho: 3).map(\.count), [4, 2])
+        XCTAssertEqual(Filtros.blocos(b, libera: l, tamanho: 3).map(\.count), [4, 3])
     }
 
     func testLegendas() {

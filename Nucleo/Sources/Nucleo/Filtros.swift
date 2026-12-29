@@ -71,7 +71,7 @@ public enum Filtros {
     }
 
     private static let tipos = ["script": "script", "image": "image", "stylesheet": "style-sheet", "font": "font", "media": "media",
-                                "xmlhttprequest": "raw", "xhr": "raw", "websocket": "raw", "ping": "raw", "other": "raw", "subdocument": "document", "popup": "popup"]
+                                "xmlhttprequest": "fetch", "xhr": "fetch", "websocket": "websocket", "ping": "ping", "other": "other", "subdocument": "document", "popup": "popup"]
 
     static func gatilho(_ linha: String) -> RegraDeBloqueio.Gatilho? {
         var padrao = linha, opcoes = ""
@@ -105,7 +105,7 @@ public enum Filtros {
         }
         if !sim.isEmpty { g.tipos = Array(Set(sim)).sorted() } else if !nao.isEmpty {
             // Documento fica de fora: uma regra larga não pode impedir a página de abrir
-            g.tipos = ["font", "image", "media", "raw", "script", "style-sheet"].filter { !nao.contains($0) }
+            g.tipos = ["fetch", "font", "image", "media", "other", "ping", "script", "style-sheet", "websocket"].filter { !nao.contains($0) }
         }
         return g
     }
@@ -127,6 +127,11 @@ public enum Filtros {
             }
         }
         return saida + fim
+    }
+
+    /// Listas e pedaços de vídeo nunca são barrados: sem eles a transmissão fica carregando para sempre.
+    public static let videoLivre: [RegraDeBloqueio] = ["\\.m3u8", "\\.mpd", "\\.m4s", "\\.ts$", "\\.ts\\?"].map {
+        RegraDeBloqueio(trigger: .init($0), action: .init(type: "ignore-previous-rules"))
     }
 
     /// Corta em blocos que o WebKit aceita. As liberações vão em todos: elas só valem dentro da própria lista.

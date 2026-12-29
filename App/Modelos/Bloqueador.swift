@@ -12,6 +12,7 @@ final class Bloqueador {
     @ObservationIgnored private(set) var listas: [WKContentRuleList] = []
     @ObservationIgnored var mudou: (() -> Void)?
 
+    private static let versao = 2
     private static let fontes = [
         "https://easylist.to/easylist/easylist.txt",
         "https://easylist.to/easylist/easyprivacy.txt",
@@ -31,10 +32,12 @@ final class Bloqueador {
         }
         if listas.isEmpty {
             let (b, _) = Filtros.converte(Self.basica.map { "||\($0)^$third-party" }.joined(separator: "\n"))
-            listas = await Self.compila(b, nome: "basica")
+            listas = await Self.compila(b + Filtros.videoLivre, nome: "basica")
         }
         mudou?()
-        if quando.map({ $0 < Date().addingTimeInterval(-7 * 86400) }) ?? true { await atualiza() }
+        // As regras mudaram de formato: refaz mesmo sem ter passado uma semana
+        let velhas = UserDefaults.standard.integer(forKey: "filtros.versao") < Self.versao
+        if velhas || quando.map({ $0 < Date().addingTimeInterval(-7 * 86400) }) ?? true { await atualiza() }
     }
 
     func atualiza() async {
@@ -42,12 +45,18 @@ final class Bloqueador {
         atualizando = true
         defer { atualizando = false }
         var novas: [WKContentRuleList] = [], total = 0
-        for (n, f) in Self.fontes.enumerated() {
+        var textos: [String] = []
+        for f in Self.fontes {
             guard let (dados, r) = try? await URLSession.shared.data(from: URL(string: f)!), (r as? HTTPURLResponse)?.statusCode == 200 else { return }
-            let blocos = await Task.detached { () -> [[RegraDeBloqueio]] in
-                let (b, l) = Filtros.converte(String(decoding: dados, as: UTF8.self))
-                return Filtros.blocos(b, libera: l)
-            }.value
+            textos.append(String(decoding: dados, as: UTF8.self))
+        }
+        // A liberação de uma lista vale também para a outra
+        let partes = await Task.detached { [textos] () -> [[[RegraDeBloqueio]]] in
+            let lidas = textos.map { Filtros.converte($0) }
+            let libera = lidas.flatMap(\.libera) + Filtros.videoLivre
+            return lidas.map { Filtros.blocos($0.bloqueia, libera: libera) }
+        }.value
+        for (n, blocos) in partes.enumerated() {
             guard !blocos.isEmpty else { return }
             for (m, b) in blocos.enumerated() {
                 let feitas = await Self.compila(b, nome: "lista\(n)-\(m)-\(Int(Date().timeIntervalSince1970))")
@@ -61,6 +70,7 @@ final class Bloqueador {
         quantas = total
         quando = Date()
         UserDefaults.standard.set(novas.compactMap { $0.identifier }, forKey: "filtros.nomes")
+        UserDefaults.standard.set(Self.versao, forKey: "filtros.versao")
         UserDefaults.standard.set(total, forKey: "filtros.quantas")
         UserDefaults.standard.set(quando, forKey: "filtros.quando")
         mudou?()

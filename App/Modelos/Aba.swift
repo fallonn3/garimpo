@@ -74,13 +74,16 @@ final class Aba: Identifiable {
 
     // MARK: Navegar
 
-    func abre(_ destino: URL) {
+    /// `origem`: página de onde o link saiu; alguns servidores de vídeo exigem.
+    func abre(_ destino: URL, origem: URL? = nil) {
         erro = nil
         semHTTPS = nil
         estado = nil
         url = destino
         guard dono?.temJanela ?? false else { return } // abre sozinha quando a janela chegar
-        cria().load(URLRequest(url: destino))
+        var r = URLRequest(url: destino)
+        if let origem { r.setValue(origem.absoluteString, forHTTPHeaderField: "Referer") }
+        cria().load(r)
     }
 
     func recarrega() {
@@ -356,10 +359,15 @@ final class Aba: Identifiable {
             if !m.detalhes.isEmpty { partes.append(m.detalhes) }
             if m.cifrada { partes.append("AES-128") }
             if m.protegida { partes.append("DRM") }
+            if m.buscada { partes.append("pedaço?") }
+            if m.suposta { partes.append("só escrito na página") }
+            if !m.filhas.isEmpty { partes.append("\(m.filhas.count) qualidades") }
             linhas.append("- " + partes.joined(separator: " | "))
         }
         if achados.midias.isEmpty { linhas.append("- nenhum link achado") }
         if achados.montadoPelaPagina { linhas.append("- vídeo montado pela página (blob)") }
+        if achados.direta { linhas.append("- transmissão direta (WebRTC)") }
+        linhas.append("- iOS \(UIDevice.current.systemVersion), bloqueio \(Preferencias.shared.atual.bloqueiaAnuncios && !Preferencias.shared.atual.semBloqueio.contains(site) ? "ligado" : "desligado")")
         if achados.temProtecao { linhas.append("- a página usa DRM") }
         return linhas.joined(separator: "\n")
     }

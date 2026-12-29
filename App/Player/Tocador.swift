@@ -26,6 +26,7 @@ final class Tocador: NSObject {
     private(set) var tocando = false
     private(set) var tempo = 0.0
     private(set) var duracao = 0.0
+    private(set) var aoVivo = false
     private(set) var erro: String?
     private(set) var naTela = false
     private(set) var emPiP = false
@@ -90,13 +91,14 @@ final class Tocador: NSObject {
     private func abre(_ i: Int) {
         indice = i
         guard let f = faixa else { return }
+        aoVivo = false
         (tempo, duracao, erro, legendas, embutidas, embutida, grupo) = (0, 0, nil, [], [], nil, nil)
         let item = AVPlayerItem(asset: f.video)
         olhaItem = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
                 guard item === self?.player.currentItem else { return }
                 if item.status == .failed { self?.erro = item.error?.localizedDescription ?? "Este formato não toca no iPhone." }
-                if item.status == .readyToPlay { self?.duracao = item.duration.seconds.isFinite ? item.duration.seconds : 0; self?.publica() }
+                if item.status == .readyToPlay { self?.duracao = item.duration.seconds.isFinite ? item.duration.seconds : 0; self?.aoVivo = item.duration.isIndefinite; self?.publica() }
             }
         }
         player.replaceCurrentItem(with: item)
@@ -131,6 +133,12 @@ final class Tocador: NSObject {
         tempo = t
         player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         publica()
+    }
+
+    /// Depois de pausar uma transmissão, pula para o que está passando agora.
+    func voltaAoVivo() {
+        player.seek(to: .positiveInfinity)
+        player.play()
     }
 
     var temProxima: Bool { indice + 1 < fila.count || repetir == .todas }
@@ -199,6 +207,7 @@ final class Tocador: NSObject {
             MPMediaItemPropertyTitle: f.temporario == nil ? f.titulo : "Garimpo",
             MPMediaItemPropertyPlaybackDuration: duracao,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: tempo,
+            MPNowPlayingInfoPropertyIsLiveStream: aoVivo,
             MPNowPlayingInfoPropertyPlaybackRate: tocando ? Double(velocidade) : 0,
         ]
     }

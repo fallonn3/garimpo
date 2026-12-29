@@ -30,6 +30,14 @@ public struct Midia: Identifiable, Equatable, Sendable {
     /// Criptografia simples (AES-128), que o próprio iPhone sabe tocar.
     public var cifrada: Bool
     public var aoVivo: Bool
+    /// Imagem de capa que o site deu ao vídeo
+    public var capa: URL?
+    /// Endereços das qualidades desta lista: são a mesma mídia, não outras
+    public var filhas: [String]
+    /// Pedida pelo código do site: pode ser só um pedaço do vídeo
+    public var buscada: Bool
+    /// Achada escrita na página, sem ninguém ter tocado
+    public var suposta: Bool
 
     public var id: String { url.absoluteString }
 
@@ -50,6 +58,10 @@ public struct Midia: Identifiable, Equatable, Sendable {
         protegida = m["protegida"] as? Bool ?? false
         cifrada = m["cifrada"] as? Bool ?? false
         aoVivo = m["aoVivo"] as? Bool ?? false
+        capa = (m["capa"] as? String).flatMap { $0.count <= 8192 ? URL(string: $0) : nil }.flatMap { Self.ehWeb($0) ? $0 : nil }
+        filhas = (m["filhas"] as? [String] ?? []).prefix(60).filter { $0.count <= 8192 }
+        buscada = m["buscada"] as? Bool ?? false
+        suposta = m["suposta"] as? Bool ?? false
     }
 
     private static func ehWeb(_ url: URL) -> Bool {
@@ -93,15 +105,25 @@ public struct Achados: Equatable, Sendable {
     public var montadoPelaPagina = false
     /// A página usou DRM em algum vídeo.
     public var temProtecao = false
+    /// Transmissão que chega direto na página (WebRTC), sem link.
+    public var direta = false
+    /// Endereço de uma qualidade -> lista principal dela
+    private var donas: [String: String] = [:]
 
     public static let limite = 150
 
     public init() {}
 
-    public var vazio: Bool { midias.isEmpty && !montadoPelaPagina && !temProtecao }
+    public var vazio: Bool { midias.isEmpty && !montadoPelaPagina && !temProtecao && !direta }
 
     public mutating func junta(_ nova: Midia) {
         if nova.protegida { temProtecao = true }
+        // Uma qualidade de uma lista já conhecida: só conta o que ela revela (ao vivo, duração…)
+        if let d = donas[nova.id], let i = midias.firstIndex(where: { $0.id == d }) {
+            midias[i].herda(nova)
+            ordena()
+            return
+        }
         if let i = midias.firstIndex(where: { $0.id == nova.id }) {
             // Mesma mídia vista de novo: só completa o que faltava
             var m = midias[i]
@@ -112,15 +134,71 @@ public struct Achados: Equatable, Sendable {
             m.protegida = m.protegida || nova.protegida
             m.cifrada = m.cifrada || nova.cifrada
             m.aoVivo = m.aoVivo || nova.aoVivo
+            m.capa = m.capa ?? nova.capa
+            if !nova.filhas.isEmpty { m.filhas = nova.filhas }
+            m.buscada = m.buscada && nova.buscada
+            m.suposta = m.suposta && nova.suposta
             midias[i] = m
         } else {
             guard midias.count < Self.limite else { return }
-            midias.append(nova)
+            // Lista nova na frente: o site pode trocar de canal ou tocar propaganda antes
+            if nova.tipo == .hls || nova.tipo == .dash { midias.insert(nova, at: 0) } else { midias.append(nova) }
         }
+        if donas.count < 5000 {
+            for f in nova.filhas where f != nova.id {
+                donas[f] = nova.id
+                if let i = midias.firstIndex(where: { $0.id == f }), let d = midias.firstIndex(where: { $0.id == nova.id }) {
+                    let filha = midias[i]
+                    midias[d].herda(filha)
+                    midias.remove(at: i)
+                }
+            }
+        }
+        ordena()
+    }
+
+    private mutating func ordena() {
         // Ordem estável: empate mantém a ordem em que apareceram
         midias = midias.enumerated()
             .sorted { ($0.element.peso, $0.offset) < ($1.element.peso, $1.offset) }
             .map(\.element)
+    }
+
+    /// O que o iPhone descobriu ao abrir o link.
+    public mutating func confirma(_ id: String, aoVivo: Bool, largura: Int, altura: Int, duracao: Double) {
+        guard let i = midias.firstIndex(where: { $0.id == id }) else { return }
+        if aoVivo { midias[i].aoVivo = true; midias[i].duracao = 0 }
+        if largura > 0 && midias[i].largura == 0 { midias[i].largura = largura; midias[i].altura = altura }
+        if duracao > 0 && midias[i].duracao == 0 { midias[i].duracao = duracao }
+        if aoVivo || duracao > 0 { midias[i].suposta = false }
+        ordena()
+    }
+
+    /// O que vale mostrar primeiro. O resto são clipes curtos, pedaços e links não confirmados.
+    public var principais: [Midia] {
+        let bons = midias.filter { $0.peso < 4 || $0.protegida }
+        return bons.contains { !$0.protegida } ? bons : midias
+    }
+
+    public var resto: [Midia] {
+        let p = Set(principais.map(\.id))
+        return midias.filter { !p.contains($0.id) }
+    }
+
+    /// Mídia do endereço; se for uma qualidade, devolve a lista principal.
+    public func acha(_ url: URL?) -> Midia? {
+        guard let u = url?.absoluteString else { return nil }
+        return midias.first { $0.id == (donas[u] ?? u) } ?? midias.first { $0.id == u }
+    }
+
+    /// Para o toque num vídeo. `lista` é a última transmissão que aquela parte da página pediu.
+    public func para(video: URL?, lista: URL?) -> [Midia] {
+        let v = acha(video), l = acha(lista)
+        // Clipe curto junto de uma transmissão costuma ser só um tapa-buraco do site
+        if let v, v.tipo == .hls || l == nil || v.peso < 4 && !(l?.aoVivo ?? false) { return [v] }
+        if let l, !l.protegida { return [l] + (v.map { [$0] } ?? []) }
+        if let v { return [v] }
+        return Array(principais.filter { !$0.protegida }.prefix(4))
     }
 }
 
@@ -128,10 +206,23 @@ extension Midia {
     /// Menor aparece primeiro.
     var peso: Int {
         if protegida { return 9 }
+        if suposta { return 5 }
+        if buscada { return 6 }
         switch tipo {
-        case .hls, .dash: return principal ? 0 : 2
-        case .video: return 1
+        case .hls: return principal || aoVivo ? 0 : 2
+        case .dash: return 3
+        case .video: return duracao > 0 && duracao < 10 ? 4 : 1
         case .audio: return 3
         }
+    }
+
+    mutating func herda(_ f: Midia) {
+        aoVivo = aoVivo || f.aoVivo
+        cifrada = cifrada || f.cifrada
+        protegida = protegida || f.protegida
+        suposta = false
+        capa = capa ?? f.capa
+        if duracao == 0 && !aoVivo { duracao = f.duracao }
+        if titulo.isEmpty { titulo = f.titulo }
     }
 }

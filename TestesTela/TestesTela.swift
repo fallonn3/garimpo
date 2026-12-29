@@ -103,6 +103,40 @@ final class TestesTela: XCTestCase {
     func test4HLSemFMP4() { hls("fmp4") }
     func test5HLScomSomSeparado() { hls("separado") }
 
+    func test9LiveNaPagina() {
+        abre("live.html")
+        XCTAssertTrue(app.webViews.staticTexts["AO VIVO ANDANDO"].waitForExistence(timeout: 40), "a live não andou na página")
+        foto("20-live-na-pagina")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mídias da página'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Assistir"].waitForExistence(timeout: 20), "não reconheceu o ao vivo")
+        sleep(6)
+        foto("21-midias-com-miniatura")
+        app.buttons["Abrir em outra aba"].firstMatch.tap()
+        sleep(6)
+        foto("22-link-em-outra-aba")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "o link virou download em vez de tocar")
+    }
+
+    func testALiveMontada() {
+        abre("live.html?montada")
+        XCTAssertTrue(app.webViews.staticTexts["MONTADA"].waitForExistence(timeout: 40))
+        segura(100)
+        XCTAssertTrue(app.buttons["Tocar no player"].firstMatch.waitForExistence(timeout: 8), "segurar na live não abriu o menu")
+        sleep(6)
+        foto("23-segurou-na-live")
+        toca("Copiar link real")
+        XCTAssertTrue(linha("Link da transmissão copiado").waitForExistence(timeout: 12), "não copiou o link da transmissão")
+        foto("24-link-copiado")
+        segura(100)
+        toca("Tocar no player")
+        XCTAssertTrue(app.buttons["Voltar ao vivo"].waitForExistence(timeout: 25), "o player não reconheceu o ao vivo")
+        sleep(4)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).tap()
+        sleep(1)
+        foto("25-player-ao-vivo")
+        XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
+    }
+
     func test6LeituraNoturnoEJanela() {
         abre("texto.html")
         app.webViews.buttons["Abrir janela"].tap()

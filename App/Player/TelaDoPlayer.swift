@@ -94,18 +94,34 @@ struct TelaDoPlayer: View {
             }
             Spacer()
             VStack(spacing: 6) {
-                Slider(value: Binding(get: { arrastando ?? t.tempo }, set: { arrastando = $0 }), in: 0...max(t.duracao, 1)) { mexendo in
-                    if !mexendo, let a = arrastando { t.vai(a); arrastando = nil }
-                    toque += 1
+                if t.aoVivo {
+                    HStack {
+                        Button { t.voltaAoVivo(); toque += 1 } label: {
+                            HStack(spacing: 6) {
+                                Circle().fill(.white).frame(width: 7, height: 7)
+                                Text("AO VIVO").font(.caption.weight(.heavy))
+                            }
+                            .padding(.horizontal, 12).frame(minHeight: 32)
+                            .background(Color(red: 0.78, green: 0.1, blue: 0.12), in: Capsule())
+                        }
+                        .buttonStyle(BotaoVivo())
+                        .accessibilityLabel("Voltar ao vivo")
+                        Spacer()
+                    }
+                } else {
+                    Slider(value: Binding(get: { arrastando ?? t.tempo }, set: { arrastando = $0 }), in: 0...max(t.duracao, 1)) { mexendo in
+                        if !mexendo, let a = arrastando { t.vai(a); arrastando = nil }
+                        toque += 1
+                    }
+                    .tint(Cores.ouro)
+                    .accessibilityLabel("Posição")
+                    HStack {
+                        Text(Midia.tempo(arrastando ?? t.tempo))
+                        Spacer()
+                        Text(t.duracao > 0 ? Midia.tempo(t.duracao) : "--:--")
+                    }
+                    .font(.caption.monospacedDigit())
                 }
-                .tint(Cores.ouro)
-                .accessibilityLabel("Posição")
-                HStack {
-                    Text(Midia.tempo(arrastando ?? t.tempo))
-                    Spacer()
-                    Text(t.duracao > 0 ? Midia.tempo(t.duracao) : "ao vivo")
-                }
-                .font(.caption.monospacedDigit())
                 HStack {
                     Menu {
                         Picker("Velocidade", selection: Binding(get: { t.velocidade }, set: { t.velocidade = $0 })) {

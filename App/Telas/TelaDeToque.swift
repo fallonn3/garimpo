@@ -7,6 +7,7 @@ struct TelaDeToque: View {
     @Environment(\.dismiss) private var sai
     let aba: Aba
     let toque: Toque
+    @State private var vitrine = Vitrine()
 
     var body: some View {
         let midias = aba.midias(de: toque)
@@ -14,16 +15,20 @@ struct TelaDeToque: View {
             List {
                 ForEach(midias) { m in
                     Section(m.tipo == .audio ? "Áudio" : "Vídeo") {
-                        Text([m.titulo.isEmpty ? aba.nome : m.titulo, m.detalhes].filter { !$0.isEmpty }.joined(separator: "\n"))
-                            .font(.subheadline)
-                            .foregroundStyle(Cores.apagado)
-                            .lineLimit(3)
+                        HStack(spacing: 12) {
+                            Miniatura(aba: aba, midia: m, vitrine: vitrine, pequena: true).frame(width: 112)
+                            Text([m.titulo.isEmpty ? aba.nome : m.titulo, m.detalhes].filter { !$0.isEmpty }.joined(separator: "\n"))
+                                .font(.subheadline)
+                                .foregroundStyle(Cores.apagado)
+                                .lineLimit(3)
+                        }
                         AcoesDeMidia(aba: aba, midia: m) { sai() }
                     }
                 }
                 if toque.temVideo && midias.isEmpty {
                     Section("Vídeo") {
-                        Text(aba.achados.temProtecao
+                        Text(aba.achados.direta ? "Esta live vai direto do servidor para a página (WebRTC) e não tem link."
+                             : aba.achados.temProtecao
                              ? "Este vídeo é protegido (DRM). O Garimpo não baixa."
                              : "O site ainda não mostrou o link deste vídeo. Dê play, espere alguns segundos e segure de novo.")
                             .foregroundStyle(Cores.apagado)
@@ -59,7 +64,7 @@ struct TelaDeToque: View {
 
     private func copiar(_ u: URL) -> some View {
         acao("Copiar link real", "doc.on.doc") {
-            UIPasteboard.general.url = u
+            UIPasteboard.general.string = u.absoluteString
             aba.aviso = "Link copiado"
         }
     }
@@ -88,22 +93,14 @@ struct AcoesDeMidia: View {
             Button { aba.baixa(midia); terminou() } label: { Label("Baixar", systemImage: "arrow.down.circle.fill").bold() }
         }
         if midia.tipo != .dash {
-            Button { terminou(); depois { aba.toca(midia) } } label: { Label("Tocar no player", systemImage: "play.circle") }
+            Button { terminou(); aba.tocaDepois(midia) } label: { Label("Tocar no player", systemImage: "play.circle") }
+            Button { terminou(); aba.abreEmOutraAba(midia) } label: { Label("Abrir em outra aba", systemImage: "plus.square.on.square") }
         }
         Button {
-            UIPasteboard.general.url = midia.url
-            aba.aviso = "Link copiado"
+            aba.copiaLink(midia)
             terminou()
         } label: { Label("Copiar link real", systemImage: "doc.on.doc") }
         ShareLink(item: midia.url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
-    }
-
-    /// Espera o painel fechar antes de abrir o player.
-    private func depois(_ faz: @escaping @MainActor () -> Void) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            faz()
-        }
     }
 }
 

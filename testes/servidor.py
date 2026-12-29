@@ -3,12 +3,19 @@ import os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
 TIPOS = {"png": "image/png", "m3u8": "application/vnd.apple.mpegurl", "ts": "video/mp2t", "m4s": "video/iso.segment", "mp4": "video/mp4"}
+COMECO = time.time()
 VIDEO = bytes(range(256)) * 4 * 1024 * 8  # 8 MB
 
 class Site(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def do_GET(self):
         nome = self.path.split("?")[0].lstrip("/")
+        # Transmissão ao vivo: a janela anda conforme o relógio. "/leva" imita os sites que redirecionam e escondem o tipo
+        if nome == "leva": self.send_response(302); self.send_header("Location", "/vivo/mestre"); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if nome == "vivo/mestre": return self.manda(b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=320x180\nagora.m3u8\n", TIPOS["m3u8"], False)
+        if nome == "vivo/agora.m3u8":
+            n = min(int(time.time() - COMECO) // 2, 590)
+            return self.manda(("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:%d\n" % n + "".join("#EXTINF:2.0,\n/hls/vivo/v%d.ts\n" % i for i in range(n, n + 6))).encode(), TIPOS["m3u8"], False)
         if nome == "filme.mp4": return self.manda(VIDEO, "video/mp4", True)
         try: dados = open(os.path.join(PASTA, *[x for x in nome.split("/") if x != ".."]), "rb").read()
         except (OSError, IndexError): return self.manda(b"nada", "text/plain", False, 404)

@@ -38,6 +38,41 @@ final class MidiaTests: XCTestCase {
         XCTAssertTrue(a.temProtecao)
     }
 
+    func testQualidadesViramUmaSo() throws {
+        // A qualidade pode ser vista antes ou depois da lista principal
+        for antes in [true, false] {
+            var a = Achados()
+            let mestre = try XCTUnwrap(midia("https://a.com/m?t=1", "hls", ["principal": true, "filhas": ["https://a.com/720", "https://a.com/480"]]))
+            let filha = try XCTUnwrap(midia("https://a.com/720", "hls", ["aoVivo": true]))
+            for m in antes ? [filha, mestre] : [mestre, filha] { a.junta(m) }
+            XCTAssertEqual(a.midias.map(\.id), ["https://a.com/m?t=1"])
+            XCTAssertTrue(a.midias[0].aoVivo)
+            XCTAssertEqual(a.acha(URL(string: "https://a.com/720"))?.id, "https://a.com/m?t=1")
+        }
+    }
+
+    func testToqueNaLive() throws {
+        var a = Achados()
+        a.junta(try XCTUnwrap(midia("https://a.com/preto.mp4", "video", ["duracao": 3.0])))
+        a.junta(try XCTUnwrap(midia("https://a.com/pedaco.mp4", "video", ["buscada": true])))
+        a.junta(try XCTUnwrap(midia("https://a.com/vivo.m3u8", "hls", ["aoVivo": true])))
+        let preto = URL(string: "https://a.com/preto.mp4"), vivo = URL(string: "https://a.com/vivo.m3u8")
+        XCTAssertEqual(a.para(video: preto, lista: vivo).first?.url, vivo)
+        XCTAssertEqual(a.para(video: nil, lista: vivo).map(\.url), [vivo])
+        XCTAssertEqual(a.para(video: nil, lista: nil).map(\.url), [vivo])
+        XCTAssertEqual(a.principais.map(\.url), [vivo])
+        XCTAssertEqual(a.resto.count, 2)
+        // Vídeo comum continua sendo ele mesmo
+        a.junta(try XCTUnwrap(midia("https://a.com/filme.mp4", "video", ["duracao": 900.0])))
+        XCTAssertEqual(a.para(video: URL(string: "https://a.com/filme.mp4"), lista: nil).map(\.url.lastPathComponent), ["filme.mp4"])
+        // Só um clipe curto na página: ele é o principal
+        var b = Achados()
+        b.junta(try XCTUnwrap(midia("https://a.com/preto.mp4", "video", ["duracao": 3.0])))
+        XCTAssertEqual(b.principais.count, 1)
+        b.confirma("https://a.com/preto.mp4", aoVivo: false, largura: 640, altura: 360, duracao: 3)
+        XCTAssertEqual(b.midias[0].detalhes, "640×360 · 0:03")
+    }
+
     func testLimite() throws {
         var a = Achados()
         for i in 0..<400 { a.junta(try XCTUnwrap(midia("https://a.com/\(i).mp4", "video"))) }

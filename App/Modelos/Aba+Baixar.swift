@@ -60,11 +60,52 @@ extension Aba {
         return ListaHLS.qualidades(String(decoding: dados.prefix(2_000_000), as: UTF8.self))
     }
 
-    /// Para o toque num vídeo: o link dele, se existir; senão, o melhor que a página carregou.
+    /// Para o toque num vídeo: o link dele, se existir; senão, a transmissão que a página está tocando.
     func midias(de t: Toque) -> [Midia] {
-        guard t.temVideo else { return [] }
-        let uteis = achados.midias.filter { !$0.protegida }
-        if let v = t.video, let certa = achados.midias.first(where: { $0.url == v }) { return [certa] }
-        return Array(uteis.prefix(4))
+        t.temVideo ? achados.para(video: t.montado ? nil : t.video, lista: t.lista) : []
+    }
+
+    /// Espera o painel fechar antes de abrir o player.
+    func tocaDepois(_ m: Midia) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            toca(m)
+        }
+    }
+
+    func abreEmOutraAba(_ m: Midia) {
+        dono?.nova(privada: privada).abre(m.url, origem: m.pagina)
+    }
+
+    /// Copia na hora e depois confere se o link abre sozinho, fora do site.
+    func copiaLink(_ m: Midia) {
+        UIPasteboard.general.string = m.url.absoluteString
+        guard m.tipo == .hls else { aviso = "Link copiado"; return }
+        Task {
+            let agente = await pedido(m.url).agente
+            switch await Self.abreSozinho(m.url, agente: agente) {
+            case true?: aviso = m.aoVivo ? "Link da transmissão copiado" : "Link do vídeo copiado"
+            case false?: aviso = "Link copiado, mas este site só deixa tocar por dentro dele"
+            case nil: aviso = "Link copiado"
+            }
+        }
+    }
+
+    /// Sem cookies nem página de origem, como faria outro app. Nulo = não deu para saber.
+    private static func abreSozinho(_ url: URL, agente: String?) async -> Bool? {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 6
+        let sessao = URLSession(configuration: c)
+        defer { sessao.finishTasksAndInvalidate() }
+        func le(_ u: URL) async -> String? {
+            var r = URLRequest(url: u)
+            if let agente { r.setValue(agente, forHTTPHeaderField: "User-Agent") }
+            guard let (d, resposta) = try? await sessao.data(for: r) else { return nil }
+            return (resposta as? HTTPURLResponse)?.statusCode == 200 ? String(decoding: d.prefix(2_000_000), as: UTF8.self) : ""
+        }
+        guard let mestre = await le(url) else { return nil }
+        guard mestre.contains("#EXTM3U") else { return false }
+        guard let filha = ListaHLS.qualidades(mestre, base: url).first?.lista else { return true }
+        return await le(filha).map { $0.contains("#EXTM3U") }
     }
 }

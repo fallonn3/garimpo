@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live de teste</title>
+<style>*{margin:0}video{width:100%;height:220px;background:#234;display:block}</style>
+<video playsinline muted></video><p>Texto comum</p><p id="s">parado</p>
+<script>
+const v = document.querySelector('video'), s = document.querySelector('#s');
+v.ontimeupdate = () => { if (v.currentTime > 2 && !v.src.includes('curto')) s.textContent = 'AO VIVO ANDANDO'; };
+if (location.search === '?montada') (async () => {
+  // Como fazem muitos sites: um clipe preto para liberar o play e depois o vídeo montado pela página
+  v.src = 'hls/curto.mp4'; await v.play().catch(() => {});
+  await new Promise((f) => setTimeout(f, 1500));
+  const MS = window.ManagedMediaSource || window.MediaSource;
+  v.disableRemotePlayback = true; v.src = URL.createObjectURL(new MS());
+  await (await fetch('/leva')).text();
+  setInterval(async () => { await (await fetch('/vivo/agora.m3u8')).text(); s.textContent = 'MONTADA'; }, 2000);
+})();
+else { v.src = '/leva'; v.play().catch((e) => { s.textContent = 'erro ' + e; }); }
+</script>

@@ -91,7 +91,7 @@ struct Barra: View {
     }
 
     private var midias: some View {
-        let quantas = aba.achados.midias.count
+        let quantas = aba.achados.principais.count
         let achou = !aba.achados.vazio
         return Button { folha = .midias } label: {
             HStack(spacing: 5) {

@@ -482,7 +482,11 @@ final class Baixador {
     /// Vídeo da internet com a origem que o site espera.
     static func video(_ url: URL, pagina: URL?, agente: String?) -> AVURLAsset {
         var cabecalhos: [String: String] = [:]
-        if let pagina { cabecalhos["Referer"] = pagina.absoluteString }
+        if let pagina {
+            cabecalhos["Referer"] = pagina.absoluteString
+            // Transmissões costumam conferir também a origem, que o player do site manda sozinho
+            if let e = pagina.scheme, let h = pagina.host { cabecalhos["Origin"] = "\(e)://\(h)" + (pagina.port.map { ":\($0)" } ?? "") }
+        }
         if let agente { cabecalhos["User-Agent"] = agente }
         // A chave dos cabeçalhos não está na documentação da Apple; serve aqui porque o app é de uso próprio
         return AVURLAsset(url: url, options: [

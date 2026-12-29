@@ -5,6 +5,10 @@ public struct Toque: Identifiable, Equatable, Sendable {
     public let id = UUID()
     public var temVideo: Bool
     public var video: URL?
+    /// O vídeo vem de dentro da página: o endereço dele não serve
+    public var montado: Bool
+    /// Última transmissão que a página pediu
+    public var lista: URL?
     public var imagem: URL?
     public var link: URL?
     public var texto: String
@@ -19,6 +23,8 @@ public struct Toque: Identifiable, Equatable, Sendable {
         }
         temVideo = m["temVideo"] as? Bool ?? false
         video = web("video")
+        montado = m["montado"] as? Bool ?? false
+        lista = web("lista")
         imagem = web("imagem")
         link = web("link")
         pagina = web("pagina")
