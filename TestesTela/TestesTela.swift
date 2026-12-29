@@ -169,6 +169,34 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(linha("Link da transmissão copiado").waitForExistence(timeout: 12), "o link copiado não abre fora do site")
     }
 
+    /// Digitar o link da live a partir da tela inicial já travou o app no iPhone.
+    func testEDigitaLinkDaLive() {
+        digitaLinkDaLive()
+        XCTAssertTrue(app.buttons["Cancelar"].waitForNonExistence(timeout: 15), "a busca não fechou: o app travou")
+        XCTAssertTrue(app.staticTexts["Ao vivo nesta página"].waitForExistence(timeout: 25), "a live não tocou")
+        foto("33-live-pelo-endereco")
+        toca("Início")
+        XCTAssertTrue(app.buttons["Buscar ou digitar endereço"].waitForExistence(timeout: 8), "não deu para sair da live")
+    }
+
+    /// O mesmo com a página improvisada pelo WebKit. Só conta o que acontece.
+    func testFLinkDaLiveCru() {
+        app.launchEnvironment["GARIMPO_LINK_CRU"] = "1"
+        digitaLinkDaLive()
+        let fechou = app.buttons["Cancelar"].waitForNonExistence(timeout: 15)
+        foto("34-link-cru")
+        print("COM O MESMO LINK, CRU: a busca", fechou ? "fechou" : "FICOU PRESA")
+    }
+
+    private func digitaLinkDaLive() {
+        abre("teste.html")
+        toca("Início")
+        toca("Buscar ou digitar endereço")
+        let campo = app.textFields.firstMatch
+        XCTAssertTrue(campo.waitForExistence(timeout: 8))
+        campo.typeText("http://127.0.0.1:8123/vivo/mestre?token=" + String(repeating: "aB3_x-", count: 60) + "\n")
+    }
+
     func testBGravaLive() {
         abre("live.html")
         XCTAssertTrue(app.webViews.staticTexts["AO VIVO ANDANDO"].waitForExistence(timeout: 40))

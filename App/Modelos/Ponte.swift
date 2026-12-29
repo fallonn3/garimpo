@@ -45,6 +45,15 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         }
     }
 
+    /// Só no teste: deixa o WebKit abrir o link de live do jeito dele, para comparar.
+    private static let linkCru: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["GARIMPO_LINK_CRU"] != nil
+        #else
+        return false
+        #endif
+    }()
+
     // MARK: Navegação
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -134,6 +143,12 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        // Link de live aberto direto: vai para uma página nossa, em vez da que o WebKit improvisa
+        if navigationResponse.isForMainFrame, let url = navigationResponse.response.url, let aba,
+           navigationResponse.response.mimeType?.lowercased().contains("mpegurl") ?? false, !Self.linkCru {
+            aba.mostraTransmissao(url)
+            return .cancel
+        }
         let anexo = (navigationResponse.response as? HTTPURLResponse)?
             .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
         if navigationResponse.canShowMIMEType && !anexo { return .allow }

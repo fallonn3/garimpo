@@ -100,6 +100,25 @@ final class Aba: Identifiable {
         cria().load(r)
     }
 
+    /// Página com player para um link de transmissão. Entra no histórico: "Voltar" funciona, e recarregar pede o link de novo.
+    func mostraTransmissao(_ u: URL) {
+        let html = """
+        <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000"><title>Transmissão</title>
+        <style>html,body{margin:0;height:100%;background:#000;color:#ddd;font:16px -apple-system;text-align:center}
+        body{display:flex;flex-direction:column;justify-content:center}video{width:100%;max-height:100%}p{padding:0 24px;line-height:1.5}</style>
+        <video controls autoplay playsinline></video><p hidden>Este link não tocou aqui. Ele pode ter vencido, ou o site só deixa tocar dentro da página dele.</p>
+        <script>
+        const v = document.querySelector('video'), p = document.querySelector('p');
+        v.onerror = () => { v.hidden = true; p.hidden = false; };
+        v.src = location.href;
+        // Com som, o iPhone pode exigir um toque: começa mudo
+        v.play().catch(() => { if (!v.error) { v.muted = true; v.play().catch(() => {}); } });
+        </script>
+        """
+        // Depois que o WebKit terminar de cancelar o que estava abrindo
+        Task { [weak self] in self?.web?.loadSimulatedRequest(URLRequest(url: u), responseHTML: html) }
+    }
+
     func recarrega() {
         guard let web, web.url != nil, erro == nil else {
             if let url { abre(url) }
