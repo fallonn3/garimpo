@@ -54,8 +54,9 @@ jobs:
       fail-fast: false
       matrix:
         maquina: [macos-26, macos-15]
+        vez: [1, 2]
     runs-on: ${{ matrix.maquina }}
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -81,8 +82,22 @@ jobs:
           # Rosto de mentira: o simulador aceita o Face ID sozinho
           xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           (while sleep 2; do xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done) > /dev/null 2>&1 &
-          xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
-            -parallel-testing-enabled NO test-without-building > tela.log 2>&1 || FALHOU=1
+          usa() {
+            xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
+              -parallel-testing-enabled NO test-without-building > tela.log 2>&1 &
+            P=$!
+            # Às vezes o simulador trava antes do primeiro teste: desiste em 5 minutos
+            for i in $(seq 60); do sleep 5; grep -q "Test Case" tela.log && break; kill -0 $P 2>/dev/null || break; done
+            if grep -q "Test Case" tela.log; then wait $P; return $?; fi
+            kill -9 $P 2>/dev/null || true; tail -5 tela.log; return 99
+          }
+          R=0; usa || R=$?
+          if [ $R = 99 ]; then
+            echo "Simulador travou; reiniciando"
+            xcrun simctl shutdown $ID || true; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+            R=0; usa || R=$?
+          fi
+          [ $R = 0 ] || FALHOU=1
           grep -aE 'error:|Test Case|TEST ' tela.log || true
           grep PEDIDO servidor.log | head -20
           ls ~/Library/Logs/DiagnosticReports/Garimpo*.ips 2>/dev/null | while read f; do echo "error: QUEBROU"; grep -E '"symbol"|termination|asi|Fatal' "$f" | head -25; done || true
@@ -90,6 +105,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos-${{ matrix.maquina }}
+          name: fotos-${{ matrix.maquina }}-${{ matrix.vez }}
           path: /tmp/garimpo-fotos
           retention-days: 7
