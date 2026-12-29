@@ -91,6 +91,15 @@ final class MidiaTests: XCTestCase {
         XCTAssertEqual(d.para(video: URL(string: "https://a.com/propaganda.mp4"), lista: nil).count, 1)
     }
 
+    func testLinkDisfarcadoViraTransmissao() throws {
+        var a = Achados()
+        a.junta(try XCTUnwrap(midia("https://a.com/leva", "video", [:])))
+        a.junta(try XCTUnwrap(midia("https://a.com/leva", "hls", ["aoVivo": true])))
+        XCTAssertEqual(a.midias.map(\.tipo), [.hls])
+        a.junta(try XCTUnwrap(midia("https://a.com/leva", "video", [:])))
+        XCTAssertEqual(a.midias.map(\.tipo), [.hls])
+    }
+
     func testToqueNaLive() throws {
         var a = Achados()
         a.junta(try XCTUnwrap(midia("https://a.com/preto.mp4", "video", ["duracao": 3.0])))

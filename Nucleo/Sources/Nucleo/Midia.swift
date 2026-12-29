@@ -130,6 +130,8 @@ public struct Achados: Equatable, Sendable {
         if let i = midias.firstIndex(where: { $0.id == nova.id }) {
             // Mesma mídia vista de novo: só completa o que faltava
             var m = midias[i]
+            // Link disfarçado: parecia arquivo comum e depois se viu que é transmissão
+            if m.tipo == .video || m.tipo == .audio, nova.tipo == .hls || nova.tipo == .dash { m.tipo = nova.tipo }
             if m.titulo.isEmpty { m.titulo = nova.titulo }
             if nova.largura > 0 { m.largura = nova.largura; m.altura = nova.altura }
             if nova.duracao > 0 { m.duracao = nova.duracao }
