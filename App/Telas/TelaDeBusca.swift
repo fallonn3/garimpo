@@ -17,6 +17,12 @@ struct TelaDeBusca: View {
         }.prefix(4))
     }
 
+    private var sugestoes: [Sugestao] {
+        let t = texto.trimmingCharacters(in: .whitespaces)
+        // O endereço da própria página já vem escrito: não sugere em cima dele
+        return t.isEmpty || t == abas.atual.url?.absoluteString ? [] : Caderno.shared.sugere(t)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -31,6 +37,24 @@ struct TelaDeBusca: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(a.nome).foregroundStyle(Cores.texto).lineLimit(1)
                                     Text("Ir para a aba aberta").font(.caption).foregroundStyle(Cores.apagado)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(14)
+                            .background(Cores.cartao, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(BotaoVivo())
+                    }
+                    ForEach(sugestoes) { s in
+                        Button {
+                            abas.atual.abre(s.url)
+                            fecha()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: s.favorito ? "star.fill" : "clock").foregroundStyle(s.favorito ? Cores.ouro : Cores.apagado)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.nome).foregroundStyle(Cores.texto).lineLimit(1)
+                                    Text(s.url.absoluteString).font(.caption).foregroundStyle(Cores.apagado).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
                             }

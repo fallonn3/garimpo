@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vídeo HLS</title>
+<style>*{margin:0}video{width:100%;height:220px;background:#234;display:block}</style>
+<video playsinline muted></video><p>Texto comum</p>
+<script>document.title = 'HLS ' + location.search.slice(1); document.querySelector('video').src = 'hls/' + location.search.slice(1) + '.m3u8'</script>

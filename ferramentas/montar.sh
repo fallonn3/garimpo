@@ -21,7 +21,7 @@ fi
 grep -E 'warning:' build.log | sort -u || true
 
 APP=build/Build/Products/Release-iphoneos/Garimpo.app
-test -f "$APP/captura.js" || { echo "captura.js ficou fora do pacote"; exit 1; }
+for f in captura.js pagina.js PlugIns/GarimpoWidgets.appex/GarimpoWidgets; do test -f "$APP/$f" || { echo "error: $f ficou fora do pacote"; exit 1; }; done
 rm -rf Payload Garimpo.ipa
 mkdir Payload
 cp -R "$APP" Payload/

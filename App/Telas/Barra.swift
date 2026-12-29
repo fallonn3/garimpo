@@ -5,9 +5,7 @@ import SwiftUI
 struct Barra: View {
     @Environment(Abas.self) private var abas
     let aba: Aba
-    @Binding var mostraMidias: Bool
-    @Binding var mostraAjustes: Bool
-    @Binding var mostraDownloads: Bool
+    @Binding var folha: TelaNavegador.Folha?
 
     private var cor: Color { Cores.destaque(aba.privada) }
 
@@ -50,6 +48,14 @@ struct Barra: View {
             }
             .buttonStyle(.plain)
 
+            if aba.temLeitura {
+                Button { Task { await aba.abreLeitura() } } label: {
+                    Image(systemName: "doc.plaintext").font(.system(size: 15, weight: .semibold)).foregroundStyle(cor)
+                        .frame(width: 36, height: 46).contentShape(Rectangle())
+                }
+                .buttonStyle(BotaoVivo())
+                .accessibilityLabel("Modo leitura")
+            }
             if aba.url != nil {
                 Button { aba.carregando ? aba.para() : aba.recarrega() } label: {
                     Image(systemName: aba.carregando ? "xmark" : "arrow.clockwise")
@@ -64,6 +70,11 @@ struct Barra: View {
         }
         .padding(.leading, aba.url == nil ? 0 : 44) // mantém o nome do site no meio
         .background(Cores.campo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // Deslizar de lado troca de aba; para cima abre a grade
+        .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { g in
+            let (x, y) = (g.translation.width, g.translation.height)
+            if abs(x) > abs(y), abs(x) > 50 { withAnimation(.garimpo) { abas.vizinha(x < 0 ? 1 : -1) } } else if y < -30 { abas.abreGrade() }
+        })
     }
 
     private var progresso: some View {
@@ -82,7 +93,7 @@ struct Barra: View {
     private var midias: some View {
         let quantas = aba.achados.midias.count
         let achou = !aba.achados.vazio
-        return Button { mostraMidias = true } label: {
+        return Button { folha = .midias } label: {
             HStack(spacing: 5) {
                 Image(systemName: "play.square.stack.fill").font(.system(size: 19))
                 if quantas > 0 {
@@ -106,7 +117,7 @@ struct Barra: View {
 
     private var downloads: some View {
         let ativos = Baixador.shared.ativos
-        return Button { mostraDownloads = true } label: {
+        return Button { folha = .downloads } label: {
             ZStack {
                 if ativos > 0 {
                     Circle().stroke(Cores.campo, lineWidth: 3)
@@ -148,15 +159,33 @@ struct Barra: View {
             Button("Nova aba privada", systemImage: "eye.slash") { abas.nova(privada: true) }
             if let url = aba.url {
                 Section {
+                    Button(Caderno.shared.ehFavorito(url) ? "Tirar dos favoritos" : "Favoritar", systemImage: Caderno.shared.ehFavorito(url) ? "star.slash" : "star") {
+                        Caderno.shared.alterna(url, nome: aba.nome)
+                    }
                     ShareLink(item: url) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
                     Button("Copiar link", systemImage: "doc.on.doc") {
                         UIPasteboard.general.url = url
                         aba.aviso = "Link copiado"
                     }
-                    Button("Página inicial", systemImage: "house") { aba.vaiParaInicio() }
+                }
+                Section {
+                    Button("Modo leitura", systemImage: "doc.plaintext") { Task { await aba.abreLeitura() } }
+                    Button(aba.traduzida ? "Ver original" : "Traduzir página", systemImage: "character.bubble") { aba.traduz() }
+                    Button("Encontrar na página", systemImage: "magnifyingglass") { aba.procura() }
+                    Menu("Mais da página", systemImage: "wrench.and.screwdriver") {
+                        Button(aba.computador ? "Versão de celular" : "Versão de computador", systemImage: "desktopcomputer") { aba.alternaComputador() }
+                        Button("Salvar em PDF", systemImage: "doc.richtext") { Task { await aba.salvaPDF() } }
+                        Button("Imprimir", systemImage: "printer") { aba.imprime() }
+                        Button("Página inicial", systemImage: "house") { aba.vaiParaInicio() }
+                    }
+                    Button("Ajustes deste site", systemImage: "slider.horizontal.3") { folha = .site }
                 }
             }
-            Section { Button("Ajustes", systemImage: "gearshape") { mostraAjustes = true } }
+            Section {
+                Button("Favoritos e histórico", systemImage: "clock.arrow.circlepath") { folha = .caderno }
+                Button("Ler QR code", systemImage: "qrcode.viewfinder") { folha = .qr }
+                Button("Ajustes", systemImage: "gearshape") { folha = .ajustes }
+            }
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 21))

@@ -1,12 +1,13 @@
 import XCTest
 
-/// Usa o app como uma pessoa: segura num vídeo, baixa, pausa, continua e confere a lista.
+/// Usa o app como uma pessoa faria e tira fotos das telas.
 final class TestesTela: XCTestCase {
     private let app = XCUIApplication()
 
-    override func setUp() {
-        continueAfterFailure = false
-        app.launchEnvironment["GARIMPO_ABRE"] = "http://127.0.0.1:8123/teste.html"
+    override func setUp() { continueAfterFailure = false }
+
+    private func abre(_ pagina: String) {
+        app.launchEnvironment["GARIMPO_ABRE"] = "http://127.0.0.1:8123/" + pagina
         app.launch()
         XCTAssertTrue(app.webViews.staticTexts["Texto comum"].waitForExistence(timeout: 40), "a página não abriu")
     }
@@ -21,42 +22,137 @@ final class TestesTela: XCTestCase {
         app.webViews.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 90, dy: y)).press(forDuration: 1.0)
     }
 
-    func testSegurarNoVideoEBaixar() {
-        foto("1-pagina")
-        segura(100)
-        XCTAssertTrue(app.buttons["Baixar"].waitForExistence(timeout: 5), "segurar no vídeo não abriu o menu")
-        XCTAssertTrue(app.buttons["Copiar link real"].firstMatch.exists)
-        foto("2-segurou-no-video")
-        app.buttons["Baixar"].tap()
-
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap()
-        let pausar = app.buttons["Pausar"]
-        XCTAssertTrue(pausar.waitForExistence(timeout: 8), "o download não começou")
-        sleep(2)
-        foto("3-baixando")
-        pausar.tap()
-        XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 5))
-        sleep(1)
-        foto("4-pausado")
-        app.buttons["Continuar"].tap()
-        XCTAssertTrue(app.staticTexts["Página de teste.mp4"].waitForExistence(timeout: 40))
-        XCTAssertTrue(app.staticTexts["No iPhone"].waitForExistence(timeout: 40) || app.staticTexts["NO IPHONE"].exists, "o download não terminou")
-        foto("5-pronto")
+    private func toca(_ nome: String, _ erro: String = "") {
+        let b = app.buttons[nome].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "não achei o botão \(nome) \(erro)")
+        b.tap()
     }
 
-    func testSegurarNaFotoNaoAbreOLink() {
+    private func downloads() { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap() }
+
+    private func linha(_ texto: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
+    }
+
+    func test1SegurarNoVideoEBaixar() {
+        abre("teste.html")
+        foto("01-pagina")
+        segura(100)
+        XCTAssertTrue(app.buttons["Copiar link real"].firstMatch.waitForExistence(timeout: 5), "segurar no vídeo não abriu o menu")
+        foto("02-segurou-no-video")
+        toca("Baixar")
+        sleep(1)
+        downloads()
+        XCTAssertTrue(app.buttons["Pausar"].waitForExistence(timeout: 8), "o download não começou")
+        foto("03-baixando")
+        app.buttons["Pausar"].tap()
+        toca("Continuar")
+        XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "o download não terminou")
+        XCTAssertTrue(linha("Página de teste.mp4").exists)
+        foto("04-pronto")
+    }
+
+    func test2SegurarNaFoto() {
+        abre("teste.html")
         segura(300)
-        XCTAssertTrue(app.buttons["Baixar imagem"].waitForExistence(timeout: 5), "segurar na foto não abriu o menu")
-        foto("6-segurou-na-foto")
-        app.buttons["Baixar imagem"].tap()
+        toca("Baixar imagem")
         sleep(2)
         XCTAssertFalse(app.webViews.staticTexts["ABRIU O LINK"].exists)
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Downloads'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["foto.png"].waitForExistence(timeout: 20), "a foto não baixou")
-        foto("7-foto-baixada")
-        app.buttons["Pronto"].tap()
+        downloads()
+        XCTAssertTrue(linha("foto.png").waitForExistence(timeout: 20), "a foto não baixou")
+        foto("05-biblioteca")
+        toca("Pronto")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Abas abertas'")).firstMatch.tap()
         sleep(1)
-        foto("8-grade")
+        foto("06-grade")
+    }
+
+    private func hls(_ qual: String) {
+        abre("hls.html?" + qual)
+        segura(110)
+        toca("Baixar")
+        toca("Melhor qualidade")
+        sleep(1)
+        downloads()
+        let nome = "HLS \(qual).mp4"
+        XCTAssertTrue(linha(nome).waitForExistence(timeout: 10))
+        let acabou = app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40)
+        foto("07-hls-\(qual)")
+        XCTAssertTrue(acabou, "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
+        linha(nome).tap()
+        XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10), "o player não abriu")
+        XCTAssertTrue(app.staticTexts["0:05"].firstMatch.waitForExistence(timeout: 10), "o vídeo não tocou")
+        foto("08-player-\(qual)")
+        XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
+        app.buttons["Fechar o player"].tap()
+    }
+
+    func test3HLSemTS() { hls("ts") }
+    func test4HLSemFMP4() { hls("fmp4") }
+    func test5HLScomSomSeparado() { hls("separado") }
+
+    func test6LeituraNoturnoEJanela() {
+        abre("texto.html")
+        app.webViews.buttons["Abrir janela"].tap()
+        XCTAssertTrue(linha("Janela bloqueada").waitForExistence(timeout: 5), "a janela não foi bloqueada")
+        foto("09-janela-bloqueada")
+        toca("Modo leitura")
+        sleep(2)
+        foto("10-leitura")
+        toca("Pronto")
+        toca("Mais opções")
+        sleep(1)
+        foto("11-menu")
+        toca("Favoritar")
+        toca("Mais opções")
+        toca("Ajustes")
+        sleep(1)
+        foto("12-ajustes")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Modo noturno'")).firstMatch.tap()
+        toca("Sempre")
+        toca("Pronto")
+        sleep(1)
+        foto("13-noturno")
+        toca("Mais opções")
+        toca("Favoritos e histórico")
+        XCTAssertTrue(linha("Notícia de teste").waitForExistence(timeout: 5), "não favoritou")
+        toca("Histórico")
+        XCTAssertTrue(linha("Notícia de teste").waitForExistence(timeout: 5), "não entrou no histórico")
+        foto("14-historico")
+    }
+
+    func test7Cofre() {
+        abre("teste.html")
+        segura(300)
+        toca("Baixar imagem")
+        sleep(3)
+        downloads()
+        let f = linha("foto")
+        XCTAssertTrue(f.waitForExistence(timeout: 20))
+        f.press(forDuration: 1.2)
+        toca("Guardar no cofre")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20), "o cofre não respondeu")
+        foto("15-cofre-aviso")
+        XCTAssertTrue(app.alerts["Guardado no cofre"].exists, "cofre: " + app.alerts.firstMatch.label)
+        app.alerts.buttons.firstMatch.tap()
+        app.buttons["Cofre"].firstMatch.tap()
+        XCTAssertTrue(linha("Os arquivos são criptografados").waitForExistence(timeout: 20), "o cofre não abriu")
+        foto("16-cofre")
+        linha("foto").tap()
+        sleep(3)
+        foto("17-foto-do-cofre")
+    }
+
+    func test8Inicio() {
+        app.launch()
+        sleep(3)
+        toca("Mais opções")
+        toca("Nova aba privada")
+        sleep(1)
+        foto("18-privada")
+        toca("Mais opções")
+        toca("Nova aba")
+        sleep(1)
+        foto("19-inicio")
     }
 }

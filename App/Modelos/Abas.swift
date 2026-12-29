@@ -6,15 +6,20 @@ import WebKit
 @MainActor
 @Observable
 final class Abas {
+    static let shared = Abas()
+    /// Pedido que veio de fora: widget, Siri ou outro app
+    var pedidoDeFora: PedidoDeFora?
     private(set) var lista: [Aba]
     private(set) var atual: Aba
     var mostraGrade = false
     var buscando = false
+    /// Muda quando o app tranca: as telas abertas por cima se fecham
+    var recolheu = 0
 
     /// Cookies e dados das abas privadas: só na memória, e somem quando a última fecha.
     @ObservationIgnored private var dadosPrivados: WKWebsiteDataStore?
 
-    init() {
+    private init() {
         let salvas = Guarda.leAbas()
         let abas = salvas.map { s -> Aba in
             let a = Aba(id: s.id, privada: false, url: s.url, titulo: s.titulo, estado: s.estado)
@@ -27,6 +32,8 @@ final class Abas {
         lista.forEach { $0.dono = self }
         Guarda.limpaFotos(menos: Set(lista.map(\.id)))
         atual.acorda()
+        Bloqueador.shared.mudou = { [weak self] in self?.aplicaEscolhas() }
+        aplicaCookies()
         #if DEBUG
         // Usado pelo teste no simulador, para abrir direto na página de teste
         if let t = ProcessInfo.processInfo.environment["GARIMPO_ABRE"], let u = URL(string: t) { atual.abre(u) }
@@ -44,6 +51,7 @@ final class Abas {
         if let dadosPrivados { return dadosPrivados }
         let novos = WKWebsiteDataStore.nonPersistent()
         dadosPrivados = novos
+        if Preferencias.shared.atual.semCookies { novos.httpCookieStore.setCookiePolicy(.disallow) }
         return novos
     }
 
@@ -51,8 +59,7 @@ final class Abas {
 
     /// Abre o que foi digitado: endereço ou busca.
     func vai(_ digitado: String) {
-        let salvo = UserDefaults.standard.string(forKey: Chaves.buscador) ?? ""
-        guard let url = Endereco.resolve(digitado, buscador: Buscador(rawValue: salvo) ?? .google) else { return }
+        guard let url = Endereco.resolve(digitado, buscador: Preferencias.shared.buscador) else { return }
         atual.abre(url)
         poupaMemoria()
     }
@@ -141,6 +148,43 @@ final class Abas {
         withAnimation(.garimpo) { mostraGrade = true }
     }
 
+    /// Passa para a aba vizinha do mesmo tipo.
+    func vizinha(_ passo: Int) {
+        let l = de(privada: atual.privada)
+        guard l.count > 1, let i = l.firstIndex(where: { $0 === atual }) else { return }
+        seleciona(l[(i + passo + l.count) % l.count])
+    }
+
+    func aplicaEscolhas() {
+        lista.forEach { $0.aplicaEscolhas() }
+        aplicaCookies()
+    }
+
+    private func aplicaCookies() {
+        let regra: WKHTTPCookieStore.CookiePolicy = Preferencias.shared.atual.semCookies ? .disallow : .allow
+        for d in [WKWebsiteDataStore.default(), dadosPrivados].compactMap({ $0 }) { d.httpCookieStore.setCookiePolicy(regra) }
+    }
+
+    /// Links garimpo:// do widget, da Siri e de outros apps.
+    func recebe(_ u: URL) {
+        guard u.scheme?.lowercased() == "garimpo" else { return }
+        let alvo = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "url" }?.value.flatMap { URL(string: $0) }
+        let web = alvo.flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+        mostraGrade = false
+        buscando = false
+        switch u.host {
+        case "busca":
+            if atual.url != nil || atual.privada { nova(privada: false) }
+            buscando = true
+        case "privada": nova(privada: true)
+        case "downloads": pedidoDeFora = .downloads
+        case "qr": pedidoDeFora = .qr
+        case "abrir": if let web { nova(privada: false, url: web) }
+        case "baixar": if let web { pedidoDeFora = .baixar(web) }
+        default: break
+        }
+    }
+
     // MARK: Memória e disco
 
     /// Deixa vivas a aba atual e mais algumas; as outras dormem para não estourar a memória.
@@ -159,6 +203,6 @@ final class Abas {
     }
 }
 
-enum Chaves {
-    static let buscador = "buscador"
+enum PedidoDeFora: Equatable {
+    case downloads, qr, baixar(URL)
 }

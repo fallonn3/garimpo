@@ -2,6 +2,7 @@
 import os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
+TIPOS = {"png": "image/png", "m3u8": "application/vnd.apple.mpegurl", "ts": "video/mp2t", "m4s": "video/iso.segment", "mp4": "video/mp4"}
 VIDEO = bytes(range(256)) * 4 * 1024 * 8  # 8 MB
 
 class Site(BaseHTTPRequestHandler):
@@ -9,9 +10,9 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         nome = self.path.split("?")[0].lstrip("/")
         if nome == "filme.mp4": return self.manda(VIDEO, "video/mp4", True)
-        try: dados = open(os.path.join(PASTA, os.path.basename(nome)), "rb").read()
-        except OSError: return self.manda(b"nada", "text/plain", False, 404)
-        self.manda(dados, "image/png" if nome.endswith("png") else "text/html; charset=utf-8", False)
+        try: dados = open(os.path.join(PASTA, *[x for x in nome.split("/") if x != ".."]), "rb").read()
+        except (OSError, IndexError): return self.manda(b"nada", "text/plain", False, 404)
+        self.manda(dados, TIPOS.get(nome.rsplit(".", 1)[-1], "text/html; charset=utf-8"), False)
     def manda(self, dados, tipo, devagar, codigo=200):
         ini, fim, faixa = 0, len(dados) - 1, self.headers.get("Range")
         if faixa and codigo == 200:

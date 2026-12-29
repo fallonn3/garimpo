@@ -9,3 +9,5 @@ entrega/
 node_modules/
 build-testes/
 __pycache__/
+Widgets/Info.plist
+testes/site/hls/

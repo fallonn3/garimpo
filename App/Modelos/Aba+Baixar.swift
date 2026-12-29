@@ -26,11 +26,13 @@ extension Aba {
         }
     }
 
-    func baixa(_ m: Midia, banda: Int? = nil) {
+    func baixa(_ m: Midia, banda: Int? = nil, mp4: Bool = false) {
         let titulo = m.titulo.isEmpty ? self.titulo : m.titulo
         Task {
             let hls = m.tipo == .hls
-            Baixador.shared.adiciona(await pedido(m.url, titulo: titulo, hls: hls, banda: banda, pagina: m.pagina, categoria: m.tipo == .audio ? .audio : .video))
+            var p = await pedido(m.url, titulo: titulo, hls: hls, banda: banda, pagina: m.pagina, categoria: m.tipo == .audio ? .audio : .video)
+            p.mp4 = hls && mp4
+            Baixador.shared.adiciona(p)
             aviso = "Baixando"
         }
     }

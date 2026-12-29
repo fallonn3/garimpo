@@ -1,27 +1,10 @@
 import SwiftUI
 
-/// Atalho da tela inicial. Usa a letra do site, nunca o logotipo.
-struct Atalho: Identifiable {
-    let nome: String
-    let endereco: String
-    var id: String { endereco }
-    var url: URL? { URL(string: endereco) }
-
-    // Na etapa 2 você poderá trocar estes
-    static let padrao = [
-        Atalho(nome: "Google", endereco: "https://www.google.com"),
-        Atalho(nome: "YouTube", endereco: "https://m.youtube.com"),
-        Atalho(nome: "Wikipédia", endereco: "https://pt.wikipedia.org"),
-        Atalho(nome: "Archive", endereco: "https://archive.org"),
-        Atalho(nome: "Pexels", endereco: "https://www.pexels.com/pt-br/videos/"),
-        Atalho(nome: "Reddit", endereco: "https://www.reddit.com"),
-        Atalho(nome: "G1", endereco: "https://g1.globo.com"),
-        Atalho(nome: "GitHub", endereco: "https://github.com"),
-    ]
-}
-
+/// Tela inicial: os favoritos são os atalhos. Usa a letra do site, nunca o logotipo.
 struct Inicio: View {
     @Environment(Abas.self) private var abas
+    @State private var editando: Favorito?
+    @State private var nome = ""
 
     var body: some View {
         let privada = abas.atual.privada
@@ -44,10 +27,10 @@ struct Inicio: View {
                 .padding(.top, 72)
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 20) {
-                    ForEach(Atalho.padrao) { a in
-                        Button { if let u = a.url { abas.atual.abre(u) } } label: {
+                    ForEach(Caderno.shared.favoritos) { a in
+                        Button { abas.atual.abre(a.url) } label: {
                             VStack(spacing: 7) {
-                                Text(a.nome.prefix(1))
+                                Text(a.nome.prefix(1).uppercased())
                                     .font(.system(size: 24, weight: .bold, design: .rounded))
                                     .foregroundStyle(Cores.destaque(privada))
                                     .frame(width: 60, height: 60)
@@ -60,6 +43,11 @@ struct Inicio: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(BotaoVivo())
+                        .contextMenu {
+                            Button("Abrir em nova aba", systemImage: "plus.square.on.square") { abas.nova(privada: privada, url: a.url) }
+                            Button("Renomear", systemImage: "pencil") { nome = a.nome; editando = a }
+                            Button("Tirar", systemImage: "trash", role: .destructive) { Caderno.shared.alterna(a.url, nome: a.nome) }
+                        }
                     }
                 }
             }
@@ -67,5 +55,13 @@ struct Inicio: View {
             .padding(.bottom, 24)
         }
         .background(Cores.fundo)
+        .alert("Nome do atalho", isPresented: Binding(get: { editando != nil }, set: { if !$0 { editando = nil } })) {
+            let e = editando
+            TextField("Nome", text: $nome)
+            Button("OK") {
+                if let i = Caderno.shared.favoritos.firstIndex(where: { $0.id == e?.id }), !nome.isEmpty { Caderno.shared.favoritos[i].nome = nome }
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
     }
 }

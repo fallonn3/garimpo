@@ -3,10 +3,14 @@ import SwiftUI
 import WebKit
 
 struct TelaNavegador: View {
+    /// Folhas que abrem por cima da página. Uma de cada vez.
+    enum Folha: String, Identifiable {
+        case midias, ajustes, downloads, caderno, site, qr
+        var id: String { rawValue }
+    }
+
     @Environment(Abas.self) private var abas
-    @State private var mostraMidias = false
-    @State private var mostraAjustes = false
-    @State private var mostraDownloads = false
+    @State private var folha: Folha?
 
     var body: some View {
         @Bindable var aba = abas.atual
@@ -16,26 +20,58 @@ struct TelaNavegador: View {
                     Inicio()
                 } else {
                     FolhaWeb(web: aba.web)
-                    if let erro = aba.erro { TelaDeErro(texto: erro) { aba.recarrega() } }
+                    if let u = aba.semHTTPS {
+                        SemHTTPS(url: u, aba: aba)
+                    } else if let erro = aba.erro {
+                        TelaDeErro(texto: erro) { aba.recarrega() }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { Recado(aba: aba) }
 
-            Barra(aba: aba, mostraMidias: $mostraMidias, mostraAjustes: $mostraAjustes, mostraDownloads: $mostraDownloads)
+            MiniPlayer()
+            Barra(aba: aba, folha: $folha)
         }
         .background(Cores.fundo.ignoresSafeArea())
-        .sheet(isPresented: $mostraMidias) {
-            TelaDeMidias(aba: aba)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+        .background { AtalhosDoTeclado(folha: $folha) }
+        .animation(.garimpo, value: Tocador.shared.naTela)
+        .sheet(item: $folha) { f in
+            switch f {
+            case .midias: TelaDeMidias(aba: aba).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            case .ajustes: Ajustes()
+            case .downloads: Biblioteca(aba: aba)
+            case .caderno: TelaDoCaderno(aba: aba)
+            case .site: AjustesDoSite(aba: aba).presentationDetents([.medium, .large])
+            case .qr: LeitorDeQR { t in
+                folha = nil
+                if abas.atual.url != nil { abas.nova(privada: abas.atual.privada) }
+                abas.vai(t)
+            }
+            }
         }
-        .sheet(isPresented: $mostraAjustes) { Ajustes() }
-        .sheet(isPresented: $mostraDownloads) { TelaDeDownloads(aba: aba) }
         .sheet(item: $aba.toque) { t in
             TelaDeToque(aba: aba, toque: t)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $aba.leitura) { TelaDeLeitura(leitura: $0, aba: aba) }
+        .modifier(TradutorDaPagina(aba: aba))
+        .onChange(of: abas.pedidoDeFora, initial: true) { _, p in atende(p) }
+        .onChange(of: abas.recolheu) { _, _ in folha = nil }
+    }
+
+    private func atende(_ p: PedidoDeFora?) {
+        guard let p else { return }
+        abas.pedidoDeFora = nil
+        switch p {
+        case .downloads: folha = .downloads
+        case .qr: folha = .qr
+        case .baixar(let u):
+            // Pergunta: qualquer app pode mandar um link desses
+            Task {
+                if await Dialogo.mostra("Baixar arquivo?", u.absoluteString, ok: "Baixar", cancelar: true).ok { abas.atual.baixa(u) }
+            }
         }
     }
 }
@@ -56,23 +92,77 @@ private struct FolhaWeb: UIViewRepresentable {
     }
 }
 
+/// Teclado externo. Nada depende das teclas F.
+private struct AtalhosDoTeclado: View {
+    @Environment(Abas.self) private var abas
+    @Binding var folha: TelaNavegador.Folha?
+
+    var body: some View {
+        Group {
+            tecla("Nova aba", "t") { abas.nova(privada: false) }
+            tecla("Nova aba privada", "n", [.command, .shift]) { abas.nova(privada: true) }
+            tecla("Fechar aba", "w") { abas.fecha(abas.atual) }
+            tecla("Endereço", "l") { abas.buscando = true }
+            tecla("Recarregar", "r") { abas.atual.recarrega() }
+            tecla("Voltar", "[") { abas.atual.volta() }
+            tecla("Avançar", "]") { abas.atual.avanca() }
+            tecla("Encontrar na página", "f") { abas.atual.procura() }
+            tecla("Favoritar", "d") { if let u = abas.atual.url { Caderno.shared.alterna(u, nome: abas.atual.nome) } }
+            tecla("Downloads", "j") { folha = .downloads }
+        }
+        Group {
+            tecla("Aba seguinte", "]", [.command, .shift]) { abas.vizinha(1) }
+            tecla("Aba anterior", "[", [.command, .shift]) { abas.vizinha(-1) }
+            tecla("Histórico", "y") { folha = .caderno }
+            tecla("Imprimir", "p") { abas.atual.imprime() }
+            tecla("Ajustes", ",") { folha = .ajustes }
+        }
+    }
+
+    private func tecla(_ nome: String, _ k: KeyEquivalent, _ m: EventModifiers = .command, _ faz: @escaping () -> Void) -> some View {
+        Button(nome, action: faz).keyboardShortcut(k, modifiers: m).opacity(0).accessibilityHidden(true)
+    }
+}
+
+private struct SemHTTPS: View {
+    let url: URL
+    let aba: Aba
+
+    var body: some View {
+        Cartaz(icone: "lock.open.trianglebadge.exclamationmark.fill", cor: Cores.alerta, titulo: "Site sem conexão segura",
+               texto: "\(Endereco.siteCurto(url)) não usa HTTPS. O que você digitar pode ser visto por outras pessoas na rede. Evite senhas e cartões.") {
+            Button("Voltar") { aba.desisteSemHTTPS() }
+                .buttonStyle(.borderedProminent).foregroundStyle(Cores.fundo)
+            Button("Abrir mesmo assim") {
+                if let h = url.host { aba.aceitos.insert(h) }
+                aba.abre(url)
+            }
+            .foregroundStyle(Cores.alerta)
+        }
+    }
+}
+
 private struct TelaDeErro: View {
     let texto: String
     let tenta: () -> Void
 
     var body: some View {
+        Cartaz(icone: "wifi.exclamationmark", cor: Cores.ouro, titulo: "A página não abriu", texto: texto) {
+            Button("Tentar de novo", action: tenta).buttonStyle(.borderedProminent).foregroundStyle(Cores.fundo)
+        }
+    }
+}
+
+private struct Cartaz<Botoes: View>: View {
+    let icone: String, cor: Color, titulo: String, texto: String
+    @ViewBuilder let botoes: Botoes
+
+    var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 40))
-                .foregroundStyle(Cores.ouro)
-            Text("A página não abriu").font(.title3.bold())
-            Text(texto)
-                .font(.subheadline)
-                .foregroundStyle(Cores.apagado)
-                .multilineTextAlignment(.center)
-            Button("Tentar de novo", action: tenta)
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(Cores.fundo)
+            Image(systemName: icone).font(.system(size: 40)).foregroundStyle(cor)
+            Text(titulo).font(.title3.bold())
+            Text(texto).font(.subheadline).foregroundStyle(Cores.apagado).multilineTextAlignment(.center)
+            botoes
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -81,28 +171,39 @@ private struct TelaDeErro: View {
     }
 }
 
-/// Aviso curto acima da barra, que some sozinho.
+/// Aviso curto acima da barra, que some sozinho. O que foi bloqueado pode ser aberto por aqui.
 private struct Recado: View {
+    @Environment(Abas.self) private var abas
     let aba: Aba
 
     var body: some View {
-        ZStack {
+        VStack(spacing: 0) {
+            if let s = aba.segurado {
+                caixa(HStack(spacing: 12) {
+                    Label(s.texto, systemImage: "hand.raised.fill").lineLimit(2)
+                    Button("Abrir") { aba.segurado = nil; abas.nova(privada: aba.privada, url: s.url) }.bold().foregroundStyle(Cores.ouro)
+                })
+                .task(id: s) { await some(6) { aba.segurado = nil } }
+            }
             if let aviso = aba.aviso {
-                Text(aviso)
-                    .font(.footnote.weight(.medium))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Cores.texto)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .padding(12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: aviso) {
-                        try? await Task.sleep(for: .seconds(3.5))
-                        if !Task.isCancelled { aba.aviso = nil }
-                    }
+                caixa(Text(aviso).multilineTextAlignment(.center)).task(id: aviso) { await some(3.5) { aba.aviso = nil } }
             }
         }
         .animation(.garimpo, value: aba.aviso)
+        .animation(.garimpo, value: aba.segurado)
+    }
+
+    private func some(_ s: Double, _ faz: () -> Void) async {
+        try? await Task.sleep(for: .seconds(s))
+        if !Task.isCancelled { faz() }
+    }
+
+    private func caixa(_ v: some View) -> some View {
+        v.font(.footnote.weight(.medium))
+            .foregroundStyle(Cores.texto)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 12).padding(.bottom, 10)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

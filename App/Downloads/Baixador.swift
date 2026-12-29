@@ -13,6 +13,8 @@ struct Item: Codable, Identifiable, Equatable {
     var nome: String
     var categoria: Categoria
     var hls = false
+    /// HLS que vira MP4: baixa com o app aberto
+    var mp4 = false
     /// Qualidade escolhida no HLS (bits por segundo); nil = a melhor
     var banda: Int?
     var estado = Estado.fila
@@ -22,6 +24,8 @@ struct Item: Codable, Identifiable, Equatable {
     var parte = 0.0
     /// Caminho a partir da pasta do app (a pasta em si muda de lugar a cada atualização)
     var caminho: String?
+    /// Pasta da biblioteca; vazio = solto
+    var pasta = ""
     var agente: String?
     var erro: String?
     var criado = Date()
@@ -36,6 +40,7 @@ struct Pedido {
     var pagina: URL?
     var titulo = ""
     var hls = false
+    var mp4 = false
     var banda: Int?
     /// Veio de um vídeo, áudio ou foto: se o servidor devolver uma página, é erro
     var categoria: Categoria?
@@ -58,12 +63,14 @@ final class Baixador {
     @ObservationIgnored private var arquivos: URLSession!
     @ObservationIgnored private var videos: AVAssetDownloadURLSession!
     @ObservationIgnored private var tarefas: [UUID: URLSessionTask] = [:]
+    @ObservationIgnored private var montagens: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var medida: [UUID: (hora: Date, bytes: Int64)] = [:]
     @ObservationIgnored private var ultimaGravacao = Date.distantPast
 
     private static let aoMesmoTempo = 3
     private static let banco = URL.applicationSupportDirectory.appending(path: "downloads.json")
     private static let retomadas = URL.applicationSupportDirectory.appending(path: "retomadas", directoryHint: .isDirectory)
+    private static let pedacos = URL.applicationSupportDirectory.appending(path: "pedacos", directoryHint: .isDirectory)
     static let pasta = URL.documentsDirectory
 
     private init() {
@@ -100,7 +107,7 @@ final class Baixador {
             ? NomeDeArquivo.monta(titulo: p.titulo.isEmpty ? "Vídeo" : p.titulo, sugerido: nil, url: URL(string: "https://x/")!, mime: nil)
             : NomeDeArquivo.monta(titulo: p.titulo, sugerido: nil, url: p.url, mime: nil)
         let categoria = p.hls ? .video : p.categoria ?? Categoria(final: p.url.pathExtension)
-        itens.insert(Item(url: p.url, pagina: p.pagina, titulo: p.titulo, nome: nome, categoria: categoria, hls: p.hls, banda: p.banda, agente: p.agente), at: 0)
+        itens.insert(Item(url: p.url, pagina: p.pagina, titulo: p.titulo, nome: nome, categoria: categoria, hls: p.hls && !p.mp4, mp4: p.mp4, banda: p.banda, agente: p.agente), at: 0)
         andaFila()
         salva()
     }
@@ -110,7 +117,9 @@ final class Baixador {
         muda(id) { $0.estado = .pausado }
         velocidade[id] = nil
         medida[id] = nil
-        if item.hls {
+        if item.mp4 {
+            montagens.removeValue(forKey: id)?.cancel()
+        } else if item.hls {
             tarefas[id]?.suspend()
         } else if let t = tarefas.removeValue(forKey: id) as? URLSessionDownloadTask {
             t.cancel { dados in
@@ -132,12 +141,100 @@ final class Baixador {
         guard let item = item(id) else { return }
         itens.removeAll { $0.id == id }
         tarefas.removeValue(forKey: id)?.cancel()
+        montagens.removeValue(forKey: id)?.cancel()
         velocidade[id] = nil
         medida[id] = nil
         try? FileManager.default.removeItem(at: retomada(id))
+        try? FileManager.default.removeItem(at: pastaDePedacos(id))
         if let a = item.arquivo { try? FileManager.default.removeItem(at: a) }
         andaFila()
         salva()
+    }
+
+    // MARK: Biblioteca
+
+    /// Pastas criadas, inclusive as vazias.
+    var pastas: [String] {
+        _ = itens // redesenha quando algo muda de lugar
+        let d = (try? FileManager.default.contentsOfDirectory(at: Self.pasta, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+        let reais = d.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false }.map(\.lastPathComponent)
+        return Set(reais + itens.map(\.pasta).filter { !$0.isEmpty }).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    func criaPasta(_ nome: String) -> String? {
+        let n = nome.replacingOccurrences(of: "/", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.newlines))
+        guard !n.isEmpty else { return nil }
+        try? FileManager.default.createDirectory(at: Self.pasta.appendingPathComponent(n), withIntermediateDirectories: true)
+        return n
+    }
+
+    /// Só apaga pasta vazia: os arquivos dela voltam para o começo antes.
+    func desfazPasta(_ nome: String) {
+        for i in itens where i.pasta == nome { move(i.id, para: "") }
+        let u = Self.pasta.appendingPathComponent(nome)
+        if ((try? FileManager.default.contentsOfDirectory(atPath: u.path)) ?? []).isEmpty { try? FileManager.default.removeItem(at: u) }
+        salva()
+    }
+
+    func move(_ id: UUID, para pasta: String) { poe(id, pasta: pasta, nome: nil) }
+
+    func renomeia(_ id: UUID, _ nome: String) {
+        guard let i = item(id) else { return }
+        poe(id, pasta: i.pasta, nome: NomeDeArquivo.monta(titulo: nome, sugerido: i.nome, url: i.url, mime: nil))
+    }
+
+    private func poe(_ id: UUID, pasta: String, nome: String?) {
+        guard let i = item(id), i.estado == .pronto, i.pasta != pasta || (nome != nil && nome != i.nome) else { return }
+        // Vídeo que fica dentro do app não tem arquivo solto: só muda a etiqueta
+        guard !i.hls, let de = i.arquivo else {
+            muda(id) { $0.pasta = pasta; $0.nome = nome ?? $0.nome }
+            return salva()
+        }
+        let destino = Self.pasta.appendingPathComponent(pasta, isDirectory: true)
+        try? FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
+        let livre = NomeDeArquivo.livre(nome ?? i.nome) { FileManager.default.fileExists(atPath: destino.appendingPathComponent($0).path) }
+        guard (try? FileManager.default.moveItem(at: de, to: destino.appendingPathComponent(livre))) != nil else { return }
+        muda(id) { $0.pasta = pasta; $0.nome = livre; $0.caminho = "Documents/" + (pasta.isEmpty ? "" : pasta + "/") + livre }
+        salva()
+    }
+
+    /// Põe na biblioteca um arquivo que veio de fora ou foi criado pelo app.
+    @discardableResult
+    func importa(_ origem: URL, move: Bool, pagina: URL? = nil) -> Bool {
+        let entrou = origem.startAccessingSecurityScopedResource()
+        defer { if entrou { origem.stopAccessingSecurityScopedResource() } }
+        let nome = NomeDeArquivo.livre(origem.lastPathComponent) { FileManager.default.fileExists(atPath: Self.pasta.appendingPathComponent($0).path) }
+        let destino = Self.pasta.appendingPathComponent(nome)
+        do {
+            try FileManager.default.createDirectory(at: Self.pasta, withIntermediateDirectories: true)
+            if move { try FileManager.default.moveItem(at: origem, to: destino) } else { try FileManager.default.copyItem(at: origem, to: destino) }
+        } catch { return false }
+        registra(destino, pasta: "", pagina: pagina)
+        salva()
+        return true
+    }
+
+    private func registra(_ u: URL, pasta: String, pagina: URL? = nil) {
+        let bytes = Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), nome = u.lastPathComponent
+        var i = Item(url: pagina ?? URL(string: "about:blank")!, pagina: pagina, titulo: "", nome: nome, categoria: Categoria(final: u.pathExtension))
+        (i.estado, i.parte, i.bytes, i.total, i.pasta) = (.pronto, 1, bytes, bytes, pasta)
+        i.caminho = "Documents/" + (pasta.isEmpty ? "" : pasta + "/") + nome
+        itens.insert(i, at: 0)
+    }
+
+    /// Acerta a lista com o que mudou pelo app Arquivos.
+    func sincroniza() {
+        let fm = FileManager.default
+        let antes = itens
+        itens.removeAll { i in i.estado == .pronto && !(i.arquivo.map { fm.fileExists(atPath: $0.path) } ?? false) }
+        let conhecidos = Set(itens.compactMap(\.caminho))
+        for p in [""] + pastas {
+            let d = (try? fm.contentsOfDirectory(at: Self.pasta.appendingPathComponent(p, isDirectory: true), includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey], options: .skipsHiddenFiles)) ?? []
+            for u in d where !((try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? true) {
+                if !conhecidos.contains("Documents/" + (p.isEmpty ? "" : p + "/") + u.lastPathComponent) { registra(u, pasta: p) }
+            }
+        }
+        if itens != antes { salva() }
     }
 
     // MARK: Fila
@@ -154,6 +251,7 @@ final class Baixador {
         let id = item.id
         muda(id) { $0.estado = .baixando }
         if let t = tarefas[id] { return t.resume() } // HLS pausado
+        if item.mp4 { return comecaMP4(item) }
 
         let tarefa: URLSessionTask?
         if item.hls {
@@ -177,6 +275,33 @@ final class Baixador {
         tarefas[id] = tarefa
         tarefa.resume()
     }
+
+    private func comecaMP4(_ item: Item) {
+        let id = item.id
+        // Se sair do app, o iPhone dá uns segundos; depois continua quando abrir de novo
+        let folga = UIApplication.shared.beginBackgroundTask(withName: "garimpo.mp4")
+        montagens[id] = Task {
+            defer { UIApplication.shared.endBackgroundTask(folga) }
+            do {
+                let pasta = pastaDePedacos(id)
+                let trabalho = BaixaHLS(item: item, pasta: pasta) { parte, bytes in
+                    Task { @MainActor in
+                        Baixador.shared.andou(id, bytes: bytes, total: 0)
+                        Baixador.shared.andou(id, parte: parte)
+                    }
+                }
+                let pronto = try await Task.detached { try await trabalho.baixa() }.comCancelamento()
+                guard self.item(id)?.estado == .baixando else { return }
+                chegou(id, em: pronto, resposta: nil)
+                try? FileManager.default.removeItem(at: pasta)
+            } catch {
+                guard self.item(id)?.estado == .baixando else { return }
+                falha(id, error.localizedDescription)
+            }
+        }
+    }
+
+    private func pastaDePedacos(_ id: UUID) -> URL { Self.pedacos.appendingPathComponent(id.uuidString) }
 
     /// O app abriu de novo: religa os downloads que o iPhone continuou sozinho.
     private func reencontra() async {
@@ -226,7 +351,7 @@ final class Baixador {
         if mime == "text/html", !["html", "htm"].contains(item.url.pathExtension.lowercased()) {
             return falha(id, "O link abre uma página, não um arquivo.")
         }
-        let nome = NomeDeArquivo.livre(NomeDeArquivo.monta(titulo: item.titulo, sugerido: resposta?.suggestedFilename, url: item.url, mime: mime)) {
+        let nome = NomeDeArquivo.livre(NomeDeArquivo.monta(titulo: item.titulo, sugerido: item.mp4 ? "video.mp4" : resposta?.suggestedFilename, url: item.url, mime: mime)) {
             FileManager.default.fileExists(atPath: Self.pasta.appendingPathComponent($0).path)
         }
         var destino = Self.pasta.appendingPathComponent(nome)
@@ -292,6 +417,7 @@ final class Baixador {
 
     private func conclui(_ id: UUID) {
         muda(id) { $0.estado = .pronto; $0.parte = 1; $0.erro = nil }
+        if let i = item(id) { Abas.shared.atual.aviso = "Pronto: \(i.nome)" }
         solta(id)
     }
 
@@ -302,6 +428,7 @@ final class Baixador {
 
     private func solta(_ id: UUID) {
         tarefas[id] = nil
+        montagens[id] = nil
         velocidade[id] = nil
         medida[id] = nil
         andaFila()
@@ -362,6 +489,13 @@ final class Baixador {
             "AVURLAssetHTTPHeaderFieldsKey": cabecalhos,
             AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: url) ?? [],
         ])
+    }
+}
+
+private extension Task where Failure == Error {
+    /// Se quem espera for cancelado, cancela o trabalho também.
+    func comCancelamento() async throws -> Success {
+        try await withTaskCancellationHandler { try await value } onCancel: { cancel() }
     }
 }
 

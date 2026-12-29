@@ -14,7 +14,16 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --package-path Nucleo
+      - name: Vídeos de teste
+        run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -yq ffmpeg > /dev/null
+          bash ferramentas/videos.sh
+      - run: GARIMPO_HLS=$PWD/testes/site/hls swift test --package-path Nucleo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hls
+          path: testes/site/hls
+          retention-days: 7
   ipa:
     needs: regras
     # falta máquina Mac com frequência: pede três tipos e vale a que aparecer primeiro
@@ -49,6 +58,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hls
+          path: testes/site/hls
       - name: Montar para o simulador
         run: |
           set -o pipefail
@@ -65,11 +78,14 @@ jobs:
       - name: Usar o app
         run: |
           python3 testes/servidor.py 8123 > servidor.log 2>&1 &
+          # Rosto de mentira: o simulador aceita o Face ID sozinho
+          xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
+          (while sleep 2; do xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done) > /dev/null 2>&1 &
           xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
             -parallel-testing-enabled NO test-without-building > tela.log 2>&1 || FALHOU=1
           grep -aE 'error:|Test Case|TEST ' tela.log || true
           grep PEDIDO servidor.log | head -20
-          ls ~/Library/Logs/DiagnosticReports/Garimpo*.ips 2>/dev/null | while read f; do echo "error: QUEBROU"; grep -E '"symbol"|termination|asi' "$f" | head -25; done || true
+          ls ~/Library/Logs/DiagnosticReports/Garimpo*.ips 2>/dev/null | while read f; do echo "error: QUEBROU"; grep -E '"symbol"|termination|asi|Fatal' "$f" | head -25; done || true
           test -z "$FALHOU"
       - uses: actions/upload-artifact@v4
         if: always()

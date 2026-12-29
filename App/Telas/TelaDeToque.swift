@@ -77,7 +77,7 @@ struct AcoesDeMidia: View {
 
     var body: some View {
         if midia.tipo == .dash {
-            Text("Formato DASH: o iPhone não toca nem baixa direto. Chega na etapa 4.").font(.footnote).foregroundStyle(Cores.apagado)
+            Text("Formato DASH: o iPhone não toca nem baixa. Às vezes o mesmo vídeo aparece aqui também em HLS ou MP4.").font(.footnote).foregroundStyle(Cores.apagado)
         } else if midia.aoVivo {
             Text("Ao vivo: dá para assistir, mas ainda não para gravar.").font(.footnote).foregroundStyle(Cores.apagado)
         } else if midia.tipo == .hls {
@@ -112,14 +112,30 @@ struct TelaDeQualidade: View {
     let midia: Midia
     let terminou: () -> Void
     @State private var lista: [Qualidade]?
+    @State private var mp4 = true
 
     var body: some View {
         List {
             Section {
-                Button { aba.baixa(midia); terminou() } label: { Label("Melhor qualidade", systemImage: "sparkles").bold() }
+                if !midia.cifrada {
+                    Picker("Guardar como", selection: $mp4) {
+                        Text("MP4").tag(true)
+                        Text("Dentro do Garimpo").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                }
+            } footer: {
+                Text(midia.cifrada
+                     ? "Este vídeo é criptografado pelo site: fica dentro do Garimpo e toca sem internet, mas não vira arquivo."
+                     : mp4 ? "Arquivo comum: vai para Fotos, AirDrop e cofre. Deixe o app aberto até terminar; se sair, ele continua quando você voltar."
+                     : "Baixa mesmo com o app fechado e toca sem internet, mas não vira arquivo para compartilhar.")
+            }
+            .listRowBackground(Cores.cartao)
+            Section {
+                Button { aba.baixa(midia, mp4: mp4 && !midia.cifrada); terminou() } label: { Label("Melhor qualidade", systemImage: "sparkles").bold() }
                 if let lista {
                     ForEach(lista) { q in
-                        Button { aba.baixa(midia, banda: q.banda); terminou() } label: {
+                        Button { aba.baixa(midia, banda: q.banda, mp4: mp4 && !midia.cifrada); terminou() } label: {
                             LabeledContent(q.nome) {
                                 if let b = q.bytes(duracao: midia.duracao) { Text("até \(b.formatted(.byteCount(style: .file)))") }
                             }
@@ -128,8 +144,6 @@ struct TelaDeQualidade: View {
                 } else {
                     HStack { Text("Vendo as qualidades…"); Spacer(); ProgressView() }.foregroundStyle(Cores.apagado)
                 }
-            } footer: {
-                Text("Este vídeo fica dentro do Garimpo e toca sem internet. Virar MP4 chega na etapa 4.")
             }
             .listRowBackground(Cores.cartao)
         }

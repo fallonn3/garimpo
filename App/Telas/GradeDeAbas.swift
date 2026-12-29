@@ -39,6 +39,12 @@ struct GradeDeAbas: View {
                 }
             }
 
+            .overlay {
+                if privadas && Tranca.shared.travaPrivadas {
+                    TelaTrancada(titulo: "Abas privadas trancadas") { await Tranca.shared.abrePrivadas() }
+                }
+            }
+
             HStack {
                 Button("Fechar todas") { confirmaFechar = true }
                     .disabled(lista.isEmpty)

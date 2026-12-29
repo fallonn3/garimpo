@@ -16,13 +16,14 @@ final class Porteiro: NSObject, UIApplicationDelegate {
 @main
 struct GarimpoApp: App {
     @UIApplicationDelegateAdaptor(Porteiro.self) private var porteiro
-    @State private var abas = Abas()
+    @State private var abas = Abas.shared
 
     var body: some Scene {
         WindowGroup {
             Raiz()
                 .environment(abas)
                 .tint(Cores.ouro)
+                .onOpenURL { abas.recebe($0) }
         }
     }
 }
@@ -31,6 +32,13 @@ struct GarimpoApp: App {
 struct Raiz: View {
     @Environment(Abas.self) private var abas
     @Environment(\.scenePhase) private var fase
+    @Environment(\.colorScheme) private var tema
+
+    /// Trancado, ou saindo do app com algo que não deve aparecer na lista de apps recentes
+    private var cobre: Bool {
+        let p = Preferencias.shared.atual
+        return Tranca.shared.travaApp || (fase != .active && (abas.temPrivadaNaTela || p.travaApp || Cofre.shared.emUso))
+    }
 
     var body: some View {
         ZStack {
@@ -47,28 +55,59 @@ struct Raiz: View {
                     .transition(.opacity)
                     .zIndex(2)
             }
-            // Esconde a aba privada na lista de apps recentes
-            if fase != .active && abas.temPrivadaNaTela {
-                CapaPrivada().zIndex(3)
+            if Tranca.shared.travaPrivadas && abas.atual.privada && !abas.mostraGrade {
+                VStack(spacing: 0) {
+                    TelaTrancada(titulo: "Abas privadas trancadas") { await Tranca.shared.abrePrivadas() }
+                    Button("Ver outras abas") { abas.mostraGrade = true }.padding(20)
+                }
+                .background(Cores.fundo.ignoresSafeArea())
+                .zIndex(3)
             }
         }
         .onChange(of: fase) { _, nova in
-            if nova == .background { abas.salva() }
+            if nova == .background {
+                abas.salva()
+                Tranca.shared.fechaTudo()
+                // Uma folha aberta ficaria por cima da trava das privadas
+                if Preferencias.shared.atual.travaPrivadas && abas.atual.privada { abas.atual.toque = nil; abas.atual.leitura = nil; abas.recolheu += 1 }
+            }
         }
+        .onChange(of: cobre, initial: true) { _, c in Cortina.shared.mostra(c) }
+        .onChange(of: Preferencias.shared.atual) { _, _ in abas.aplicaEscolhas() }
+        .onChange(of: tema) { _, _ in abas.aplicaEscolhas() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             abas.poupaMemoria(manter: 0)
         }
     }
 }
 
-private struct CapaPrivada: View {
-    var body: some View {
-        ZStack {
-            Cores.fundo.ignoresSafeArea()
-            Image(systemName: "eye.slash.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(Cores.privado)
+/// Janela própria, acima de folhas e do player: nada escapa da trava.
+@MainActor
+private final class Cortina {
+    static let shared = Cortina()
+    private var janela: UIWindow?
+
+    func mostra(_ sim: Bool) {
+        if janela == nil, sim, let cena = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            let j = UIWindow(windowScene: cena)
+            j.windowLevel = .alert + 1
+            j.rootViewController = UIHostingController(rootView: Pano().tint(Cores.ouro))
+            janela = j
         }
-        .accessibilityHidden(true)
+        janela?.isHidden = !sim
+    }
+
+    private struct Pano: View {
+        var body: some View {
+            if Tranca.shared.travaApp {
+                TelaTrancada(titulo: "Garimpo trancado") { await Tranca.shared.abreApp() }
+            } else {
+                ZStack {
+                    Cores.fundo.ignoresSafeArea()
+                    Image(systemName: "eye.slash.fill").font(.system(size: 44)).foregroundStyle(Cores.privado)
+                }
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
