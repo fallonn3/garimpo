@@ -506,7 +506,7 @@ final class Baixador {
 
     private func salva() {
         // Gravando ao vivo, a tela não pode apagar: o iPhone congelaria o app
-        UIApplication.shared.isIdleTimerDisabled = itens.contains { $0.vivo == true && $0.estado == .baixando }
+        UIApplication.shared.isIdleTimerDisabled = GravacaoDaPagina.andando > 0 || itens.contains { $0.vivo == true && $0.estado == .baixando }
         ultimaGravacao = Date()
         do {
             try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)

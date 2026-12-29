@@ -27,6 +27,11 @@ const paginas = {
   '/espera': `<video src="/js/preloader.mp4"></video><video src="/a/loading_2.mp4"></video><video src="/downloader.mp4"></video><video src="/blackbird.mp4"></video><script>window.fim=1</script>`,
   '/soquete': `<video></video><script>const w=new WebSocket('ws://127.0.0.1:1/');window.certo=w instanceof WebSocket&&WebSocket.OPEN===1;w.onerror=()=>{};
     for(let i=0;i<6;i++)w.dispatchEvent(new MessageEvent('message',{data:new ArrayBuffer(100000)}));window.fim=1</script>`,
+  '/grava': `<video id=v style="width:300px;height:200px"></video><video id=p style="width:200px;height:100px"></video><script>
+    window.MediaStream=class{constructor(t){this.t=t||[{kind:'video'},{kind:'audio'}]}getTracks(){return this.t}getAudioTracks(){return this.t.filter((x)=>x.kind==='audio')}};
+    window.MediaRecorder=class{constructor(s,o){window.gravador=this;this.s=s;this.mimeType=o.mimeType;this.state='inactive'}static isTypeSupported(t){return t==='video/mp4'}
+      start(){this.state='recording';for(const x of ['um','dois','tres'])this.ondataavailable({data:new Blob([x])})}stop(){this.state='inactive';this.ondataavailable({data:new Blob(['fim'])});this.onstop()}};
+    for(const e of [v,p])Object.defineProperties(e,{paused:{value:false},readyState:{value:4},srcObject:{value:e===v?new MediaStream():null}});window.fim=1</script>`,
   '/parte': `<script>onload=async()=>{for(const p of ['362&_HLS_part=2','363&_HLS_part=0'])await(await fetch('/vivo.m3u8?a=x%2By&b=1+2&_HLS_msn='+p)).text();window.fim=1}</script>`,
   '/worker': `<script>onload=()=>{const u=URL.createObjectURL(new Blob(["fetch('"+location.origin+"/vivo.m3u8').then(r=>r.text()).then(t=>postMessage(t.length))"]));const w=new Worker(u);URL.revokeObjectURL(u);
     w.onmessage=(e)=>{window.n=e.data;window.w=w instanceof Worker;window.fim=1}}</script>`,
@@ -236,6 +241,23 @@ function servidor(outro) {
       const { pg, sinais } = await abre('/soquete');
       assert.equal(await pg.evaluate('certo'), true);
       assert.ok(sinais.includes('direta'));
+    },
+    async 'grava a live sem link, em ordem'() {
+      const { pg, brutas } = await abre('/grava');
+      const manda = (o) => pg.evaluate((d) => document.dispatchEvent(new CustomEvent('garimpo:ordem', { detail: d })), o);
+      const g = () => brutas.filter((x) => x.evento === 'gravacao');
+      await manda('grava1'); await pg.waitForTimeout(400);
+      assert.equal(g()[0].estado, 'comecou'); assert.equal(g()[0].som, true); assert.equal(g()[0].tipo, 'video/mp4');
+      await manda('fica:' + g()[0].id); await manda('grava1'); await pg.waitForTimeout(200); // não começa duas vezes
+      assert.equal(await pg.evaluate('gravador.state'), 'recording');
+      await manda('grava0'); await pg.waitForTimeout(400);
+      assert.deepEqual(g().map((x) => x.estado), ['comecou', 'dados', 'dados', 'dados', 'dados', 'fim']);
+      assert.equal(g().filter((x) => x.dados).map((x) => Buffer.from(x.dados, 'base64')).join(''), 'umdoistresfim');
+      // Quadro que não foi o escolhido para
+      await manda('grava1'); await pg.waitForTimeout(200); await manda('fica:outro'); assert.equal(await pg.evaluate('gravador.state'), 'inactive');
+      // Com DRM, nem começa
+      await pg.evaluate("document.dispatchEvent(new Event('encrypted'))"); await manda('grava1'); await pg.waitForTimeout(200);
+      assert.equal(g().at(-1).motivo, 'drm');
     },
     async 'quadro de outro site'() {
       const { m } = await abre('/fora');

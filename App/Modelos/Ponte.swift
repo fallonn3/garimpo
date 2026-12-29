@@ -39,6 +39,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
             if !MenuRapido.mostra(t, aba) { aba.toque = t }
         case "fotos":
             aba.recebe(corpo)
+        case "gravacao":
+            aba.recebeGravacao(corpo)
         case "blob":
             aba.achados.montadoPelaPagina = true
         case "direta":
@@ -67,6 +69,7 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         aba?.erro = nil
         aba?.semHTTPS = nil
         aba?.achados = Achados()
+        aba?.guardaGravacao()
         aba?.faixaFechada = false
         aba?.bloqueando = false
         aba?.alvo = nil

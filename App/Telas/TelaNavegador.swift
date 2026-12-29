@@ -59,6 +59,7 @@ struct TelaNavegador: View {
             if aba.bloqueando {
                 PainelDeBloqueio(aba: aba)
             } else {
+                if let g = aba.gravacao { FaixaDaGravacao(aba: aba, gravacao: g) }
                 MiniPlayer()
                 if embaixo { Topo(aba: aba) }
                 Barra(aba: aba, folha: $folha)

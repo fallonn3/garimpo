@@ -50,6 +50,13 @@ struct TelaDeMidias: View {
                     } else if aba.achados.montadoPelaPagina && principais.isEmpty {
                         nota("puzzlepiece.fill", "Vídeo montado pela página", "O site junta os pedaços por conta própria e não mostrou o link original. Dê play e espere alguns segundos: às vezes ele aparece.")
                     }
+                    if principais.isEmpty && !aba.achados.temProtecao && aba.gravacao == nil && (aba.achados.direta || aba.achados.montadoPelaPagina) {
+                        Button { sai(); aba.gravaDaPagina() } label: {
+                            Label("Gravar o que está tocando", systemImage: "record.circle").font(.headline).foregroundStyle(Cores.fundo)
+                                .frame(maxWidth: .infinity, minHeight: 50).background(Cores.ouro, in: Capsule())
+                        }
+                        .buttonStyle(BotaoVivo())
+                    }
                     ForEach(principais) { cartao($0) }
                     if !resto.isEmpty {
                         Button { withAnimation(.garimpo) { mostraResto.toggle() } } label: {

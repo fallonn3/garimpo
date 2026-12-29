@@ -44,6 +44,8 @@ final class Aba: Identifiable {
     var mira = false
     /// Escolhendo na página o que vai sumir
     var bloqueando = false
+    /// Gravando a imagem do vídeo que está tocando na página
+    var gravacao: GravacaoDaPagina?
     var alvo: Alvo?
     var bloqueadosAgora: [String] = []
     /// Barra encolhida enquanto a pessoa desce a página
@@ -175,6 +177,7 @@ final class Aba: Identifiable {
     var estadoAtual: Data? { (web?.interactionState as? Data) ?? estado }
 
     private func solta() {
+        guardaGravacao()
         olheiros.forEach { $0.invalidate() }
         olheiros = []
         if let web {

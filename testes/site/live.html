@@ -13,7 +13,12 @@ if (location.search === '?montada') (async () => {
   await (await fetch('/leva')).text();
   setInterval(async () => { await (await fetch('/vivo/agora.m3u8')).text(); s.textContent = 'MONTADA'; }, 2000);
 })();
-else if (location.search === '?escolhe' && (window.ManagedMediaSource || window.MediaSource)) {
+else if (location.search === '?direta') {
+  // Imagem que nasce na própria página, como numa chamada de vídeo: não existe link
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 320; c.height = 180; let n = 0;
+  setInterval(() => { x.fillStyle = 'hsl(' + (n * 3 % 360) + ',80%,50%)'; x.fillRect(0, 0, 320, 180); x.fillStyle = '#fff'; x.font = '40px sans-serif'; x.fillText('quadro ' + n++, 40, 100); }, 50);
+  v.srcObject = c.captureStream(20); v.muted = true; v.play().then(() => { s.textContent = 'DIRETA'; });
+} else if (location.search === '?escolhe' && (window.ManagedMediaSource || window.MediaSource)) {
   // Como os sites que, no player moderno, só pedem listas de fachada
   s.textContent = 'PLAYER MODERNO'; v.src = URL.createObjectURL(new (window.ManagedMediaSource || window.MediaSource)());
   fetch('/vivo/fachada.m3u8?_HLS_msn=362&_HLS_part=2').then((r) => r.text());

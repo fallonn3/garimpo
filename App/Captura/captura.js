@@ -507,6 +507,9 @@
   function ordem(o) {
     if (o === 'mira1' || o === 'mira0') mira = o === 'mira1';
     else if (o === 'fotos') mandaFotos();
+    else if (o === 'grava1') gravaDaPagina();
+    else if (o === 'grava0') paraGravacao();
+    else if (/^fica:\w+$/.test(o)) { if (gravacao && gravacao.id !== o.slice(5)) paraGravacao(); }
     else return;
     for (let i = 0; i < window.frames.length; i++) { try { window.frames[i].postMessage({ garimpo: o }, '*'); } catch (e) {} }
   }
@@ -518,6 +521,76 @@
     e.stopImmediatePropagation();
     ordem(e.data.garimpo);
   }, true);
+
+  // ---------- Gravar o que está tocando ----------
+  // Para a live que chega sem link nenhum: grava a imagem e o som do próprio vídeo da página.
+  // Vídeo com DRM fica de fora: o iPhone não entrega a imagem dele, e o Garimpo nem tenta.
+  let gravacao = null;
+  async function gravaDaPagina() {
+    if (gravacao) return;
+    const g = (gravacao = { id: 'g' + Math.random().toString(36).slice(2), fila: Promise.resolve(), limpa: [] });
+    const diz = (estado, mais) => { try { envia(Object.assign({ evento: 'gravacao', id: g.id, estado: estado }, mais)); } catch (e) {} };
+    const solta = () => { g.limpa.forEach((f) => { try { f(); } catch (e) {} }); if (gravacao === g) gravacao = null; };
+    const area = (v) => v.offsetWidth * v.offsetHeight;
+    const v = [...document.querySelectorAll('video')].filter((x) => area(x) > 10000 && !x.paused && x.readyState > 1).sort((a, b) => area(b) - area(a))[0];
+    if (!v) { gravacao = null; return; }
+    try {
+      if (v.mediaKeys || v.webkitKeys || sinais.has('drm')) throw 'drm';
+      if (!window.MediaRecorder) throw 'sem-gravador';
+      const s = (window.MediaStream && v.srcObject instanceof MediaStream) ? new MediaStream(v.srcObject.getTracks()) : await imagemESom(v, g);
+      const tipo = ['video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const r = (g.r = new MediaRecorder(s, Object.assign({ videoBitsPerSecond: 5000000 }, tipo ? { mimeType: tipo } : {})));
+      r.ondataavailable = (e) => {
+        if (!e.data || !e.data.size) return;
+        // Um depois do outro: fora de ordem o arquivo estraga
+        g.fila = g.fila.then(() => new Promise((f) => {
+          const l = new FileReader();
+          l.onload = () => { diz('dados', { dados: String(l.result).split(',')[1] || '' }); f(); };
+          l.onerror = () => f();
+          l.readAsDataURL(e.data);
+        }));
+      };
+      r.onstop = () => { g.fila.then(() => diz('fim')); solta(); };
+      r.onerror = () => { try { r.stop(); } catch (e) {} };
+      diz('comecou', { som: s.getAudioTracks().length > 0, tipo: r.mimeType || tipo });
+      r.start(1000);
+    } catch (e) {
+      solta();
+      diz('erro', { motivo: e === 'drm' ? 'drm' : e === 'sem-gravador' ? 'sem-gravador' : e && e.name === 'SecurityError' ? 'outro-site' : 'falhou' });
+    }
+  }
+  function paraGravacao() {
+    const r = gravacao && gravacao.r;
+    if (r && r.state !== 'inactive') r.stop();
+  }
+
+  // Vídeo montado pela página: redesenha cada quadro e grava o desenho
+  async function imagemESom(v, g) {
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    x.drawImage(v, 0, 0);
+    x.getImageData(0, 0, 1, 1); // vídeo de outro site sem permissão: falha aqui, antes de começar
+    const t = setInterval(() => { if (v.readyState > 1) x.drawImage(v, 0, 0, c.width, c.height); }, 1000 / 30);
+    g.limpa.push(() => clearInterval(t));
+    const s = c.captureStream(30);
+    // O som só entra se o iPhone deixar ligar o áudio agora; do contrário a página ficaria muda
+    try {
+      const a = v.__garimpoSom || new (window.AudioContext || window.webkitAudioContext)();
+      if (a.state !== 'running') await Promise.race([a.resume(), new Promise((f) => setTimeout(f, 600))]);
+      if (a.state === 'running') {
+        if (!v.__garimpoSom) {
+          a.saidaDoGarimpo = a.createMediaElementSource(v);
+          a.saidaDoGarimpo.connect(a.destination);
+          Object.defineProperty(v, '__garimpoSom', { value: a });
+        }
+        const d = a.createMediaStreamDestination();
+        a.saidaDoGarimpo.connect(d);
+        g.limpa.push(() => a.saidaDoGarimpo.disconnect(d));
+        d.stream.getAudioTracks().forEach((f) => s.addTrack(f));
+      } else a.close();
+    } catch (e) {}
+    return s;
+  }
 
   // Todas as fotos da página: imagens, fundos, capas e links que levam a uma foto
   function mandaFotos() {

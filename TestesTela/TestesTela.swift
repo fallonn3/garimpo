@@ -250,6 +250,26 @@ final class TestesTela: XCTestCase {
         XCTAssertTrue(app.buttons["Mais opções"].waitForExistence(timeout: 8))
     }
 
+    /// Live sem link nenhum: grava a imagem da própria página.
+    func testKGravaLiveSemLink() {
+        abre("live.html?direta")
+        XCTAssertTrue(app.webViews.staticTexts["DIRETA"].waitForExistence(timeout: 30))
+        segura(100)
+        toca("Gravar o que está tocando")
+        XCTAssertTrue(app.staticTexts["Gravando"].waitForExistence(timeout: 10), "não começou a gravar")
+        sleep(8)
+        foto("41-gravando-a-pagina")
+        toca("Parar a gravação da página")
+        XCTAssertTrue(linha("Gravação salva").waitForExistence(timeout: 20), "não salvou a gravação")
+        downloads()
+        sleep(1)
+        foto("42-gravacao-nos-downloads")
+        app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS 'gravado'")).firstMatch.tap()
+        sleep(3)
+        foto("43-gravacao-tocando")
+        XCTAssertFalse(app.staticTexts["Não deu para tocar"].exists)
+    }
+
     private func endereco(_ onde: String) {
         menu()
         toca("Ajustes")

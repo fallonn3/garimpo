@@ -34,6 +34,9 @@ struct TelaDeToque: View {
                              ? "Este vídeo é protegido (DRM). O Garimpo não baixa."
                              : "O site ainda não mostrou o link deste vídeo. Dê play, espere alguns segundos e segure de novo.")
                             .foregroundStyle(Cores.apagado)
+                        if !aba.achados.temProtecao && aba.gravacao == nil {
+                            acao("Gravar o que está tocando", "record.circle") { aba.gravaDaPagina() }
+                        }
                     }
                 }
                 if let original = toque.imagem { secaoDaImagem(original) }
