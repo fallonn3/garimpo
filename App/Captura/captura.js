@@ -407,6 +407,7 @@
     if (mira && alvo) pisca(alvo);
     if (video) olhaElemento(video);
     segurou = true;
+    travaTexto(true);
     const s = window.getSelection && window.getSelection();
     if (s) s.removeAllRanges();
     if (semEndereco) m.dados = /^data:/i.test(fundo) ? fundo : await Promise.race([conteudo(pilha, img), new Promise((f) => setTimeout(f, 3000, ''))]);
@@ -416,6 +417,18 @@
   // Mostra rapidinho o que foi capturado
   function pisca(e) {
     try { e.animate([{ outline: '4px solid #F2C14E', outlineOffset: '-4px' }, { outline: '4px solid transparent', outlineOffset: '-4px' }], { duration: 900 }); } catch (x) {}
+  }
+
+  // Enquanto o menu do Garimpo abre, o iPhone não pode marcar o texto que estiver por perto
+  let solta = null;
+  function travaTexto(sim) {
+    const st = document.documentElement && document.documentElement.style;
+    if (!st) return;
+    if (sim && !solta) {
+      const v = st.getPropertyValue('-webkit-user-select'), p = st.getPropertyPriority('-webkit-user-select');
+      st.setProperty('-webkit-user-select', 'none', 'important');
+      solta = () => { solta = null; if (v) st.setProperty('-webkit-user-select', v, p); else st.removeProperty('-webkit-user-select'); };
+    } else if (!sim && solta) setTimeout(() => { if (solta) solta(); }, 500);
   }
 
   function desiste() { clearTimeout(espera); espera = 0; }
@@ -435,11 +448,12 @@
     const t = e.touches[0];
     if (inicio && t && Math.hypot(t.clientX - inicio.x, t.clientY - inicio.y) > 10) { andou = true; desiste(); }
   }, { capture: true, passive: true });
-  window.addEventListener('touchcancel', () => { andou = true; desiste(); }, true);
+  window.addEventListener('touchcancel', () => { andou = true; desiste(); travaTexto(false); }, true);
   // Depois de segurar, soltar o dedo não pode abrir o link nem dar play. Na mira, nenhum toque chega ao site.
   function engole(e) {
     desiste();
     if (mira && e.type === 'touchend' && inicio && !andou && !segurou) segura();
+    if (e.type === 'touchend') travaTexto(false);
     if (!segurou && !mira) return;
     if (e.cancelable) e.preventDefault();
     e.stopImmediatePropagation();

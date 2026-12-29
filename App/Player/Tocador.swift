@@ -165,8 +165,19 @@ final class Tocador: NSObject {
 
     // MARK: Tela
 
-    func mostra() {
-        guard !naTela, let topo = Dialogo.topo() else { return }
+    func mostra() { mostra(tentativas: 20) }
+
+    /// Com uma folha ainda fechando não dá para abrir nada por cima: espera ela sair.
+    private func mostra(tentativas: Int) {
+        guard !naTela, faixa != nil else { return }
+        guard let topo = Dialogo.topo() else {
+            guard tentativas > 0 else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                mostra(tentativas: tentativas - 1)
+            }
+            return
+        }
         let t = UIHostingController(rootView: TelaDoPlayer())
         t.modalPresentationStyle = .fullScreen
         t.view.backgroundColor = .black

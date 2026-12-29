@@ -9,6 +9,7 @@ final class TestesTela: XCTestCase {
     /// Falhou: guarda como a tela estava, para dar para ver o motivo.
     override func record(_ issue: XCTIssue) {
         foto("falhou-" + name.filter(\.isLetter))
+        try? app.debugDescription.write(toFile: "/tmp/garimpo-fotos/falhou-" + name.filter(\.isLetter) + ".txt", atomically: true, encoding: .utf8)
         super.record(issue)
     }
 
@@ -155,6 +156,7 @@ final class TestesTela: XCTestCase {
         foto("26-gravando")
         toca("Parar e salvar")
         XCTAssertTrue(app.staticTexts["Em andamento"].waitForNonExistence(timeout: 40), "não virou MP4: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
+        sleep(2) // a lista ainda está se arrumando
         linha("ao vivo.mp4").tap()
         XCTAssertTrue(app.buttons["Fechar o player"].waitForExistence(timeout: 10))
         sleep(3)
