@@ -1,4 +1,4 @@
-# Gera o Garimpo.ipa. Só roda quando alguém manda (nunca a cada envio), porque Mac gasta a cota.
+# Gera o Garimpo.ipa. Só roda quando alguém manda, nunca a cada envio.
 name: App de iPhone
 on:
   workflow_dispatch:
@@ -17,14 +17,24 @@ jobs:
       - run: swift test --package-path Nucleo
   ipa:
     needs: regras
-    runs-on: macos-26
+    # falta máquina Mac com frequência: pede três tipos e vale a que aparecer primeiro
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [macos-26, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.maquina }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Escolher o Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || { echo "Sem Xcode 26 nesta máquina"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer"
       - run: bash ferramentas/montar.sh ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
-          name: Garimpo
+          name: Garimpo-${{ matrix.maquina }}
           path: Garimpo.ipa
           compression-level: 0
           retention-days: 7
