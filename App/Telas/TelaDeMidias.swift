@@ -1,7 +1,7 @@
 import Nucleo
 import SwiftUI
 
-/// Tudo o que foi achado na página. Nesta etapa dá para ver, copiar e compartilhar o link real.
+/// Tudo o que foi achado na página. Cada uma com baixar, tocar e copiar o link real.
 struct TelaDeMidias: View {
     @Environment(\.dismiss) private var sai
     let aba: Aba
@@ -17,10 +17,12 @@ struct TelaDeMidias: View {
                     nota("puzzlepiece.fill", "Vídeo montado pela página", "O site junta os pedaços por conta própria e não mostrou o link original. Dê play e espere alguns segundos: às vezes ele aparece.")
                 }
                 ForEach(aba.achados.midias) { m in
-                    LinhaDeMidia(midia: m, tituloDaPagina: aba.nome) {
-                        UIPasteboard.general.url = m.url
-                        copiado.toggle()
+                    Section {
+                        LinhaDeMidia(midia: m, tituloDaPagina: aba.nome)
+                        if !m.protegida { AcoesDeMidia(aba: aba, midia: m) { sai() } }
                     }
+                    .listRowBackground(Cores.cartao)
+                    .foregroundStyle(Cores.texto)
                 }
             }
             .listStyle(.insetGrouped)
@@ -61,7 +63,6 @@ struct TelaDeMidias: View {
 private struct LinhaDeMidia: View {
     let midia: Midia
     let tituloDaPagina: String
-    let copia: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -80,19 +81,6 @@ private struct LinhaDeMidia: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 0)
-            if !midia.protegida {
-                Menu {
-                    Button("Copiar link real", systemImage: "doc.on.doc", action: copia)
-                    ShareLink(item: midia.url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .foregroundStyle(Cores.texto)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Opções da mídia")
-            }
         }
-        .listRowBackground(Cores.cartao)
     }
 }

@@ -1,7 +1,21 @@
 import SwiftUI
 
+/// O iPhone acorda o app por aqui quando um download termina em segundo plano.
+final class Porteiro: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        _ = Baixador.shared
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        let antes = Baixador.shared.avisaSistema
+        Baixador.shared.avisaSistema = { antes?(); completionHandler() }
+    }
+}
+
 @main
 struct GarimpoApp: App {
+    @UIApplicationDelegateAdaptor(Porteiro.self) private var porteiro
     @State private var abas = Abas()
 
     var body: some Scene {

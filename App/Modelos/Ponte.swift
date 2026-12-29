@@ -8,6 +8,8 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     private weak var aba: Aba?
     /// Um pedido de abrir outro app por página, para propaganda não encher de janelas
     private var jaPediuApp = false
+    /// Só pedido comum (GET) pode ser repetido pelo gerenciador de downloads
+    private var pedidoComum = true
 
     init(aba: Aba) {
         self.aba = aba
@@ -24,6 +26,10 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
             var novos = aba.achados
             novos.junta(m)
             if novos != aba.achados { aba.achados = novos }
+        case "toque":
+            guard naTela, aba.toque == nil, let t = Toque(mensagem: corpo) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            aba.toque = t
         case "blob":
             aba.achados.montadoPelaPagina = true
         case "drm":
@@ -78,7 +84,16 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = navigationAction.request.url else { return .cancel }
         switch url.scheme?.lowercased() {
-        case "http", "https", "about", "blob", "data":
+        case "http", "https":
+            if navigationAction.targetFrame?.isMainFrame ?? true { pedidoComum = (navigationAction.request.httpMethod ?? "GET") == "GET" }
+            guard navigationAction.shouldPerformDownload else { return .allow }
+            await ofereceDownload(url, nome: url.lastPathComponent)
+            return .cancel
+        case "about", "blob", "data":
+            if navigationAction.shouldPerformDownload {
+                aba?.aviso = "Este site monta o arquivo na hora, e isso ainda não dá para baixar."
+                return .cancel
+            }
             return .allow
         default:
             await pedeOutroApp(url, tocou: navigationAction.navigationType == .linkActivated)
@@ -87,9 +102,24 @@ final class Ponte: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        if navigationResponse.canShowMIMEType { return .allow }
-        aba?.aviso = "Este link é um arquivo. O download chega na etapa 3."
+        let anexo = (navigationResponse.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
+        if navigationResponse.canShowMIMEType && !anexo { return .allow }
+        guard navigationResponse.isForMainFrame, let url = navigationResponse.response.url else { return .cancel }
+        await ofereceDownload(url, nome: navigationResponse.response.suggestedFilename ?? url.lastPathComponent)
         return .cancel
+    }
+
+    /// Pergunta antes: propaganda também tenta baixar coisas.
+    private func ofereceDownload(_ url: URL, nome: String) async {
+        guard let aba, naTela else { return }
+        guard pedidoComum else {
+            aba.aviso = "Este site monta o arquivo na hora, e isso ainda não dá para baixar."
+            return
+        }
+        if await Dialogo.mostra("Baixar arquivo?", "\(nome)\nde \(Endereco.siteCurto(url))", ok: "Baixar", cancelar: true).ok {
+            aba.baixa(url)
+        }
     }
 
     private func pedeOutroApp(_ url: URL, tocou: Bool) async {
@@ -165,7 +195,7 @@ enum Dialogo {
         }
     }
 
-    private static func topo() -> UIViewController? {
+    static func topo() -> UIViewController? {
         let janelas = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         var c = janelas.first(where: \.isKeyWindow)?.rootViewController
         while let acima = c?.presentedViewController { c = acima }

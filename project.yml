@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.2"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_LANGUAGE: pt-BR
 packages:
@@ -40,15 +40,34 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        # Navegador precisa abrir site sem HTTPS; vale só para as páginas, não para o app
+        # Navegador precisa abrir site e baixar arquivo de endereço sem HTTPS
         NSAppTransportSecurity:
-          NSAllowsArbitraryLoadsInWebContent: true
+          NSAllowsArbitraryLoads: true
+        # Som com a tela apagada e PiP
+        UIBackgroundModes: [audio]
+        # Os downloads aparecem no app Arquivos, na pasta Garimpo
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSPhotoLibraryAddUsageDescription: Para salvar em Fotos os vídeos e imagens que você escolher.
         NSCameraUsageDescription: Para sites de chamada de vídeo usarem a câmera. Só abre quando um site pede e você deixa.
         NSMicrophoneUsageDescription: Para sites de chamada usarem o microfone. Só abre quando um site pede e você deixa.
         NSLocationWhenInUseUsageDescription: Para sites de mapa e entrega saberem onde você está. Só quando um site pede e você deixa.
         ITSAppUsesNonExemptEncryption: false
+  TestesTela:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [TestesTela]
+    dependencies:
+      - target: Garimpo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fallonn3.garimpo.testes
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Garimpo:
     build:
       targets:
         Garimpo: all
+        TestesTela: [test]
+    test:
+      targets: [TestesTela]

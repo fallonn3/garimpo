@@ -27,6 +27,10 @@ final class Abas {
         lista.forEach { $0.dono = self }
         Guarda.limpaFotos(menos: Set(lista.map(\.id)))
         atual.acorda()
+        #if DEBUG
+        // Usado pelo teste no simulador, para abrir direto na página de teste
+        if let t = ProcessInfo.processInfo.environment["GARIMPO_ABRE"], let u = URL(string: t) { atual.abre(u) }
+        #endif
     }
 
     func de(privada: Bool) -> [Aba] { lista.filter { $0.privada == privada } }

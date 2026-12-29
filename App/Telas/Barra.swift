@@ -7,6 +7,7 @@ struct Barra: View {
     let aba: Aba
     @Binding var mostraMidias: Bool
     @Binding var mostraAjustes: Bool
+    @Binding var mostraDownloads: Bool
 
     private var cor: Color { Cores.destaque(aba.privada) }
 
@@ -17,6 +18,7 @@ struct Barra: View {
                 botao("chevron.left", "Voltar", ativo: aba.podeVoltar) { aba.volta() }
                 botao("chevron.right", "Avançar", ativo: aba.podeAvancar) { aba.avanca() }
                 midias
+                downloads
                 abasAbertas
                 menu
             }
@@ -100,6 +102,29 @@ struct Barra: View {
         .buttonStyle(BotaoVivo())
         .sensoryFeedback(.impact(weight: .light), trigger: achou) { antes, agora in !antes && agora }
         .accessibilityLabel(quantas == 0 ? "Mídias da página" : "Mídias da página: \(quantas)")
+    }
+
+    private var downloads: some View {
+        let ativos = Baixador.shared.ativos
+        return Button { mostraDownloads = true } label: {
+            ZStack {
+                if ativos > 0 {
+                    Circle().stroke(Cores.campo, lineWidth: 3)
+                    Circle().trim(from: 0, to: max(Baixador.shared.parteGeral, 0.03))
+                        .stroke(cor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "arrow.down").font(.system(size: 13, weight: .bold))
+                } else {
+                    Image(systemName: "arrow.down.circle").font(.system(size: 21))
+                }
+            }
+            .foregroundStyle(ativos > 0 ? cor : Cores.texto)
+            .frame(width: 28, height: 28)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BotaoVivo())
+        .accessibilityLabel(ativos > 0 ? "Downloads: \(ativos) em andamento" : "Downloads")
     }
 
     private var abasAbertas: some View {

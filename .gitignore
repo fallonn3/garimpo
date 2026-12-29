@@ -7,3 +7,5 @@ Payload/
 entrega/
 .DS_Store
 node_modules/
+build-testes/
+__pycache__/

@@ -6,9 +6,10 @@ struct TelaNavegador: View {
     @Environment(Abas.self) private var abas
     @State private var mostraMidias = false
     @State private var mostraAjustes = false
+    @State private var mostraDownloads = false
 
     var body: some View {
-        let aba = abas.atual
+        @Bindable var aba = abas.atual
         VStack(spacing: 0) {
             ZStack {
                 if aba.url == nil {
@@ -21,7 +22,7 @@ struct TelaNavegador: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) { Recado(aba: aba) }
 
-            Barra(aba: aba, mostraMidias: $mostraMidias, mostraAjustes: $mostraAjustes)
+            Barra(aba: aba, mostraMidias: $mostraMidias, mostraAjustes: $mostraAjustes, mostraDownloads: $mostraDownloads)
         }
         .background(Cores.fundo.ignoresSafeArea())
         .sheet(isPresented: $mostraMidias) {
@@ -30,6 +31,12 @@ struct TelaNavegador: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $mostraAjustes) { Ajustes() }
+        .sheet(isPresented: $mostraDownloads) { TelaDeDownloads(aba: aba) }
+        .sheet(item: $aba.toque) { t in
+            TelaDeToque(aba: aba, toque: t)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 }
 

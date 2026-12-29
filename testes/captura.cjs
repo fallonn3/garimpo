@@ -20,6 +20,11 @@ const paginas = {
   '/tarde': `<script>setTimeout(()=>{const v=document.createElement('video');document.body.append(v);v.src='/tarde.mp4';new Audio('/som.mp3').play().catch(()=>{});window.fim=1},100)</script><body>`,
   '/blob': `<video></video><script>onload=()=>{document.querySelector('video').src=URL.createObjectURL(new Blob(['x'],{type:'video/mp4'}));window.fim=1}</script>`,
   '/pedacos': `<script>onload=async()=>{for(const u of ['/seg-1.mp4','/init.mp4','/video/chunk_22.m4a','/segredo.mp4'])await fetch(u).catch(()=>{});window.fim=1}</script>`,
+  '/toque': `<style>*{margin:0}.c{position:relative;height:100px;width:300px}.c>*{position:absolute;inset:0;width:300px;height:100px}</style>
+    <div class=c><video src="/v.mp4" poster="/capa.jpg"></video><div onclick="window.abriu=1"></div></div>
+    <a class=c style="display:block" href="/pagina" onclick="window.abriu=1;return false"><img src="/p.jpg" srcset="/p.jpg 300w, /g.jpg 1200w">Foto</a>
+    <div class=c style="background-image:url(/fundo.png)"></div><p style="height:100px">só texto</p>
+    <div class=c id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<video src="/oculto.mp4" style="width:300px;height:100px"></video>';window.fim=1</script>`,
   '/fora': `<iframe src="OUTRO/video"></iframe>`,
 };
 function servidor(outro) {
@@ -52,7 +57,7 @@ function servidor(outro) {
     await pg.waitForTimeout(900); // o script junta mudanças por 400 ms
     const ultimas = {};
     for (const m of recebidas) if (m.evento === 'midia') ultimas[new URL(m.url).pathname + new URL(m.url).search] = m;
-    return { pg, erros, m: ultimas, sinais: recebidas.filter((m) => m.evento !== 'midia').map((m) => m.evento) };
+    return { pg, erros, brutas: recebidas, m: ultimas, sinais: recebidas.filter((m) => m.evento !== 'midia' && m.evento !== 'toque').map((m) => m.evento) };
   }
   const testes = {
     async 'vídeo na página e <source>'() {
@@ -92,6 +97,33 @@ function servidor(outro) {
     async 'pedaços ficam de fora'() {
       const { m } = await abre('/pedacos');
       assert.deepEqual(Object.keys(m), ['/segredo.mp4']);
+    },
+    async 'tocar e segurar'() {
+      const { pg, brutas } = await abre('/toque');
+      const segura = async (y, { mexe = 0, tempo = 500 } = {}) => {
+        const antes = brutas.length;
+        const cancelou = await pg.evaluate(async ([y, mexe, tempo]) => {
+          const alvo = document.elementFromPoint(50, y);
+          const ev = (n, yy) => { const e = new Event(n, { bubbles: true, cancelable: true }); e.touches = n === 'touchend' ? [] : [{ clientX: 50, clientY: yy }]; alvo.dispatchEvent(e); return e.defaultPrevented; };
+          ev('touchstart', y); if (mexe) ev('touchmove', y + mexe);
+          await new Promise((f) => setTimeout(f, tempo));
+          const c = ev('touchend'); alvo.click(); return c;
+        }, [y, mexe, tempo]);
+        await pg.waitForTimeout(80);
+        return { cancelou, m: brutas.slice(antes).find((x) => x.evento === 'toque') };
+      };
+      const fim = (u) => u && new URL(u).pathname;
+      let r = await segura(50); // vídeo com camada por cima
+      assert.equal(fim(r.m.video), '/v.mp4'); assert.equal(fim(r.m.imagem), '/capa.jpg'); assert.ok(r.cancelou);
+      r = await segura(150); // foto dentro de link: maior versão
+      assert.equal(fim(r.m.imagem), '/g.jpg'); assert.equal(fim(r.m.link), '/pagina'); assert.equal(r.m.temVideo, false);
+      assert.equal(await pg.evaluate('window.abriu'), undefined, 'soltar não pode clicar');
+      r = await segura(250); assert.equal(fim(r.m.imagem), '/fundo.png');
+      r = await segura(350); assert.equal(r.m, undefined); assert.equal(r.cancelou, false);
+      r = await segura(450); assert.equal(fim(r.m.video), '/oculto.mp4');
+      r = await segura(50, { mexe: 40 }); assert.equal(r.m, undefined, 'rolar não é segurar');
+      r = await segura(150, { tempo: 50 }); assert.equal(r.m, undefined);
+      assert.equal(await pg.evaluate('window.abriu'), 1, 'toque normal continua clicando');
     },
     async 'quadro de outro site'() {
       const { m } = await abre('/fora');

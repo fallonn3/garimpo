@@ -183,12 +183,106 @@
     return mandar.apply(this, arguments);
   };
 
+  // ---------- Tocar e segurar ----------
+  // O menu do iPhone só conhece links. Aqui olhamos tudo o que está embaixo do dedo,
+  // mesmo com uma camada do site por cima do vídeo.
+  let inicio = null, espera = 0, segurou = false;
+
+  function semMenuDoSistema() {
+    const raiz = document.documentElement;
+    if (raiz) raiz.style.setProperty('-webkit-touch-callout', 'none', 'important');
+  }
+
+  function sobODedo(x, y) {
+    const pilha = [];
+    (function desce(raiz) {
+      for (const e of raiz.elementsFromPoint(x, y)) {
+        if (pilha.includes(e)) continue;
+        pilha.push(e);
+        if (e.shadowRoot) desce(e.shadowRoot);
+      }
+    })(document);
+    return pilha;
+  }
+
+  // A maior versão da foto, quando o site oferece várias
+  function melhorImagem(img) {
+    let melhor = img.currentSrc || img.src, nota = 0;
+    for (const m of (img.srcset || '').matchAll(/(\S+)\s+(\d+(?:\.\d+)?)[wx]/g)) {
+      if (+m[2] > nota) { nota = +m[2]; melhor = m[1].replace(/^,/, ''); }
+    }
+    return melhor;
+  }
+
+  function imagemDe(pilha, video) {
+    const img = pilha.find((e) => e instanceof HTMLImageElement && (e.currentSrc || e.src));
+    if (img) return melhorImagem(img);
+    if (video) return video.poster || '';
+    for (const e of pilha) {
+      if (e === document.body || e === document.documentElement) continue;
+      const m = /url\(["']?(https?:[^"')]+)/.exec(getComputedStyle(e).backgroundImage || '');
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+  function segura() {
+    espera = 0;
+    if (!inicio) return;
+    const pilha = sobODedo(inicio.x, inicio.y);
+    const video = pilha.find((e) => e instanceof HTMLMediaElement);
+    const ancora = pilha.map((e) => e.closest('a[href]')).find(Boolean);
+    const texto = (u) => { const url = u && endereco(u); return url ? url.href : ''; };
+    const m = {
+      evento: 'toque',
+      temVideo: !!video,
+      video: video ? texto(video.currentSrc || video.src) : '',
+      imagem: texto(imagemDe(pilha, video)),
+      link: ancora ? texto(ancora.href) : '',
+      texto: ancora ? (ancora.innerText || ancora.title || '').trim().slice(0, 200) : '',
+      pagina: location.href,
+    };
+    if (!m.temVideo && !m.imagem && !m.link) return; // texto comum: deixa selecionar
+    if (video) olhaElemento(video);
+    segurou = true;
+    const s = window.getSelection && window.getSelection();
+    if (s) s.removeAllRanges();
+    try { envia(m); } catch (e) {}
+  }
+
+  function desiste() { clearTimeout(espera); espera = 0; }
+
+  document.addEventListener('touchstart', (e) => {
+    desiste();
+    segurou = false;
+    if (e.touches.length !== 1) return;
+    semMenuDoSistema();
+    inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    espera = setTimeout(segura, 420);
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (espera && inicio && t && Math.hypot(t.clientX - inicio.x, t.clientY - inicio.y) > 10) desiste();
+  }, { capture: true, passive: true });
+  document.addEventListener('touchcancel', desiste, true);
+  // Depois de segurar, soltar o dedo não pode abrir o link nem dar play
+  function engole(e) {
+    desiste();
+    if (!segurou) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  document.addEventListener('touchend', engole, { capture: true, passive: false });
+  document.addEventListener('click', engole, true);
+  document.addEventListener('selectstart', (e) => { if (segurou) e.preventDefault(); }, true);
+  semMenuDoSistema();
+
   // Voltou pela seta: a página acorda da memória e o app já tinha esquecido a lista
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     vistos.forEach((m) => { try { envia(m); } catch (x) {} });
     sinais.forEach((s) => { try { envia({ evento: s }); } catch (x) {} });
   });
-  document.addEventListener('DOMContentLoaded', varre);
+  document.addEventListener('DOMContentLoaded', () => { semMenuDoSistema(); varre(); });
   window.addEventListener('load', varre);
 })();

@@ -19,6 +19,8 @@ final class Aba: Identifiable {
     var miniatura: UIImage?
     /// Vídeos e áudios vistos na página atual
     var achados = Achados()
+    /// O que estava embaixo do dedo no "tocar e segurar"
+    var toque: Toque?
     /// Página que não abriu
     var erro: String?
     /// Recado curto que some sozinho
@@ -139,6 +141,7 @@ final class Aba: Identifiable {
         w.navigationDelegate = ponte
         w.uiDelegate = ponte
         w.allowsBackForwardNavigationGestures = true
+        w.allowsLinkPreview = false // o Garimpo tem o próprio menu ao segurar
         // Só a sobra ao puxar a página; o fundo dela continua branco, que é o que os sites esperam
         w.underPageBackgroundColor = UIColor(Cores.fundo)
         observa(w)
