@@ -188,13 +188,61 @@ final class TestesTela: XCTestCase {
         print("COM O MESMO LINK, CRU: a busca", fechou ? "fechou" : "FICOU PRESA")
     }
 
+    /// Colar pelo botão de colar, que já manda abrir.
+    func testGColaNoBotao() {
+        let campo = novaBusca()
+        let colar = app.buttons.matching(NSPredicate(format: "label IN {'Paste', 'Colar'}")).firstMatch
+        XCTAssertTrue(colar.waitForExistence(timeout: 5), "sem o botão de colar")
+        XCTAssertTrue(campo.exists)
+        colar.tap()
+        confereQueAbriu("G")
+    }
+
+    /// Colar segurando o campo e depois apertar Ir.
+    func testHColaPeloMenu() {
+        let campo = novaBusca()
+        campo.press(forDuration: 1.2)
+        let colar = app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Paste', 'Colar'} AND elementType != 9")).firstMatch
+        if colar.waitForExistence(timeout: 5) { colar.tap() } else { app.menuItems.firstMatch.tap() }
+        sleep(1)
+        foto("35-colou-pelo-menu")
+        campo.typeText("\n")
+        confereQueAbriu("H")
+    }
+
+    private var linkComprido: String { "http://127.0.0.1:8123/vivo/mestre?token=" + String(repeating: "aB3_x-", count: 60) }
+
+    /// Aba nova de verdade, com o link copiado.
+    private func novaBusca() -> XCUIElement {
+        UIPasteboard.general.string = linkComprido
+        abre("teste.html")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Abas abertas'")).firstMatch.tap()
+        toca("Nova aba")
+        toca("Buscar ou digitar endereço")
+        let campo = app.textFields.firstMatch
+        XCTAssertTrue(campo.waitForExistence(timeout: 8))
+        sleep(1)
+        return campo
+    }
+
+    private func confereQueAbriu(_ letra: String) {
+        // O computador anota o que o app está fazendo daqui a pouco
+        try? "x".write(toFile: "/tmp/garimpo-fotos/abriu-\(letra).marca", atomically: true, encoding: .utf8)
+        sleep(9)
+        foto("36-colou-\(letra)")
+        XCTAssertTrue(app.buttons["Cancelar"].waitForNonExistence(timeout: 10), "a busca não fechou: o app travou")
+        XCTAssertTrue(app.staticTexts["Ao vivo nesta página"].waitForExistence(timeout: 25), "a live não tocou")
+        toca("Início")
+        XCTAssertTrue(app.buttons["Buscar ou digitar endereço"].waitForExistence(timeout: 8), "não deu para sair da live")
+    }
+
     private func digitaLinkDaLive() {
         abre("teste.html")
         toca("Início")
         toca("Buscar ou digitar endereço")
         let campo = app.textFields.firstMatch
         XCTAssertTrue(campo.waitForExistence(timeout: 8))
-        campo.typeText("http://127.0.0.1:8123/vivo/mestre?token=" + String(repeating: "aB3_x-", count: 60) + "\n")
+        campo.typeText(linkComprido + "\n")
     }
 
     func testBGravaLive() {

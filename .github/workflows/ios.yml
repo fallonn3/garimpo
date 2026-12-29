@@ -2,10 +2,14 @@
 name: App de iPhone
 on:
   workflow_dispatch:
+    inputs:
+      testes:
+        description: Só estes testes de tela, sem gerar o .ipa (nomes separados por espaço)
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: ios
+  group: ios-${{ inputs.testes != '' }}
   cancel-in-progress: true
 jobs:
   # Máquina barata primeiro: se as regras falharem, para aqui sem ligar o Mac
@@ -26,6 +30,7 @@ jobs:
           retention-days: 7
   ipa:
     needs: regras
+    if: inputs.testes == ''
     # falta máquina Mac com frequência: pede dois tipos e vale a que aparecer primeiro
     strategy:
       fail-fast: false
@@ -55,7 +60,7 @@ jobs:
       matrix:
         maquina: [macos-26, macos-15]
         # Metade dos testes em cada máquina, para acabar antes
-        parte: [a, b]
+        parte: ${{ fromJSON(inputs.testes != '' && '["x"]' || '["a","b"]') }}
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 35
     steps:
@@ -78,14 +83,16 @@ jobs:
             CODE_SIGN_IDENTITY=- build-for-testing > testes.log 2>&1 || { grep -E 'error:|^ld: ' testes.log | sort -u; exit 1; }
           xcrun simctl bootstatus $ID -b
       - name: Usar o app
+        env:
+          SO_ESTES: ${{ inputs.testes }}
         run: |
           python3 testes/servidor.py 8123 > servidor.log 2>&1 &
           # Rosto de mentira: o simulador aceita o Face ID sozinho
           xcrun simctl spawn $ID notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           (while sleep 2; do xcrun simctl spawn $ID notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done) > /dev/null 2>&1 &
-          if [ ${{ matrix.parte }} = a ]; then T="test1SegurarNoVideoEBaixar test3HLSemTS test4HLSemFMP4 test5HLScomSomSeparado test9LiveNaPagina testBGravaLive testDLiveQueEscondeOLink"; else T="test2SegurarNaFoto test6LeituraNoturnoEJanela test7Cofre test8Inicio testALiveMontada testCMiraEGaleria testEDigitaLinkDaLive testFLinkDaLiveCru"; fi
+          if [ ${{ matrix.parte }} = x ]; then T="$SO_ESTES"; elif [ ${{ matrix.parte }} = a ]; then T="test1SegurarNoVideoEBaixar test3HLSemTS test4HLSemFMP4 test5HLScomSomSeparado test9LiveNaPagina testBGravaLive testDLiveQueEscondeOLink"; else T="test2SegurarNaFoto test6LeituraNoturnoEJanela test7Cofre test8Inicio testALiveMontada testCMiraEGaleria testEDigitaLinkDaLive testFLinkDaLiveCru testGColaNoBotao testHColaPeloMenu"; fi
           # App travado: anota o que ele estava fazendo naquela hora
-          (while sleep 2; do ls /tmp/garimpo-fotos/falhou-*Link*.png /tmp/garimpo-fotos/34-*.png > /dev/null 2>&1 && { sample Garimpo 2 -file /tmp/garimpo-fotos/amostra.txt; break; }; done) > /dev/null 2>&1 &
+          (while sleep 1; do for m in /tmp/garimpo-fotos/abriu-*.marca; do [ -e "$m" ] || continue; sleep 5; sample Garimpo 2 -file "${m%.marca}.txt"; rm "$m"; done; done) > /dev/null 2>&1 &
           SO=(); for t in $T; do SO+=(-only-testing:TestesTela/TestesTela/$t); done
           usa() {
             xcodebuild -project Garimpo.xcodeproj -scheme Garimpo -destination "id=$ID" -derivedDataPath build-testes \
